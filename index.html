@@ -122,6 +122,19 @@ textarea{width:100%;min-height:90px;font-family:var(--f-mono);font-size:12.5px}
 .trk{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;align-items:start}
 .trk>*{min-width:0}
 main{min-width:0}
+.rh details{border-top:1px solid var(--line);padding:6px 0 4px}.rh details:first-of-type{border-top:0}
+.rh summary{cursor:pointer;font-weight:600;font-size:15px;padding:8px 0;color:var(--ink)}
+.yngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:6px 18px;margin:6px 0 10px}
+.yn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed var(--line)}
+.ynl{flex:1 1 150px;font-size:14px;color:var(--ink-2)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;padding:5px 12px;font:inherit;font-size:13px;color:var(--ink-2);cursor:pointer;border-left:1px solid var(--line)}
+.seg button:first-child{border-left:0}.seg button:hover{background:var(--tint)}
+.seg button.on.y{background:var(--accent);color:#fff}.seg button.on.n{background:var(--ink-3);color:#fff}.seg button.on.g{background:var(--ok);color:#fff}
+.ynn{flex:1 1 100%;font:inherit;font-size:13.5px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink)}
+.rhpg input,.rhpg select{font:inherit;font-size:13.5px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);max-width:100%}
+.rhpg td{vertical-align:middle}.rhpg select{max-width:200px}
+@media print{.rh details{display:block}.seg button:not(.on){display:none}.seg{border:0}.seg button.on{background:none!important;color:var(--ink)!important;font-weight:600}.rhpg button,#pgAdd{display:none}}
 .alert{display:flex;gap:10px;padding:10px 12px;border-radius:6px;margin-bottom:8px;border:1px solid var(--line);background:var(--card)}
 .alert .dot{flex:0 0 8px;border-radius:4px}
 .alert.crit .dot{background:var(--crit)} .alert.warn .dot{background:var(--warn)} .alert.ok .dot{background:var(--ok)} .alert.info .dot{background:var(--teal)}
@@ -3312,10 +3325,7 @@ function pageGyn(id){
   <div class="card"><h3>Στοιχεία</h3><div class="form">
    ${F("info.name","Ονοματεπώνυμο ή κωδικός",i.name)}${F("info.dob","Ημερομηνία γέννησης",i.dob,"date")}${F("info.amka","ΑΜΚΑ",i.amka)}${F("info.phone","Τηλέφωνο",i.phone,"tel")}
    ${T("info.notes","Σημειώσεις",i.notes)}</div></div>
-  <div class="card"><h3>Ιστορικό</h3><div class="form">
-   ${F("hist.gp","Μαιευτικό (G/P)",h.gp)}${F("hist.menarche","Εμμηναρχή (ηλικία)",h.menarche,"number")}${F("hist.cycle","Κύκλος (διάρκεια, ρυθμικότητα)",h.cycle)}${F("hist.lmp","ΤΕΡ",h.lmp,"date")}
-   ${F("hist.contra","Αντισύλληψη",h.contra)}${F("hist.meno","Εμμηνόπαυση (ηλικία) / ΘΟΥ",h.meno)}${F("hist.smoke","Κάπνισμα",h.smoke)}${F("hist.allergy","Αλλεργίες",h.allergy)}
-   ${T("hist.pmh","Ατομικό αναμνηστικό",h.pmh)}${T("hist.psh","Χειρουργικό ιστορικό",h.psh)}${T("hist.meds","Φάρμακα",h.meds)}${T("hist.fam","Οικογενειακό (Ca μαστού, ωοθηκών, ενδομητρίου, παχέος, BRCA/Lynch)",h.fam)}</div></div>
+  ${gyHistHTML(p)}
   <div class="card"><h3>Προληπτικός έλεγχος</h3><div class="form">
    ${F("scr.cx_d","Τελευταίος τραχηλικός έλεγχος",s.cx_d,"date")}
    <label class="f">Είδος<select data-gf="scr.cx_t">${GYN_CX.map(o=>`<option${(s.cx_t||"")===o?" selected":""}>${o}</option>`).join("")}</select></label>
@@ -3335,14 +3345,88 @@ function gyVisitForm(p,v){
   $("#gvSave").onclick=()=>{["d","reason","exam","us","dx","next","plan"].forEach(k=>v[k]=$("#gv_"+k).value.trim());if(n)p.visits.push(v);save();closeDlg();gyRender();};
   const dl=$("#gvDel");if(dl)dl.onclick=()=>{p.visits=p.visits.filter(x=>x.id!==v.id);save();closeDlg();gyRender();};
 }
-function gyRender(){const id=(location.hash||"").slice(4);$("#view").innerHTML=pageGyn(id);gyBind(id);}
+function gyRender(){const id=(location.hash||"").slice(4),y=window.scrollY;$("#view").innerHTML=pageGyn(id);gyBind(id);window.scrollTo(0,y);}
 function gyBind(id){
   const p=gyById(id);if(!p)return;
-  document.querySelectorAll("[data-gf]").forEach(el=>el.onchange=()=>{const [a,b]=el.dataset.gf.split(".");p[a]=p[a]||{};p[a][b]=el.value.trim();save();if(/dob|cx_|mmg_|name|allergy/.test(b))gyRender();});
+  document.querySelectorAll("[data-gf]").forEach(el=>el.onchange=()=>{const [a,b]=el.dataset.gf.split(".");p[a]=p[a]||{};p[a][b]=el.value.trim();save();if(/dob|cx_|mmg_|name|allergy|h_cm|w_kg/.test(b))setTimeout(gyRender,0);});
+  gyHistBind(p);
   $("#gyAddV").onclick=()=>gyVisitForm(p);
   document.querySelectorAll("[data-gyv]").forEach(b=>b.onclick=()=>gyVisitForm(p,p.visits.find(v=>v.id===b.dataset.gyv)));
   $("#gyPrint").onclick=()=>window.print();
   $("#gyDel").onclick=()=>{openDlg(`<h3 style="margin-top:0">Διαγραφή καρτέλας</h3><p>Να διαγραφεί οριστικά η γυναικολογική καρτέλα <b>${esc(p.info.name||"χωρίς όνομα")}</b> με όλες τις επισκέψεις;</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="dGo">Διαγραφή</button></div>`);$("#dGo").onclick=()=>{DB.gyn=DB.gyn.filter(x=>x.id!==p.id);save();closeDlg();location.hash="tracker";};};
+}
+/* ===== Δομημένο γυναικολογικό / αναπαραγωγικό ιστορικό (έντυπο RPL) ===== */
+const RH_YN=["Ναι","Όχι"];
+const RH_OUT=["Αυτόματη αποβολή","Βιοχημική κύηση","Παλίνδρομη κύηση (missed)","Ενδομήτριος θάνατος (≥20 εβδ.)","Εξωμήτριος","Μύλη κύηση","Τεχνητή διακοπή","Γέννηση ζώντος (πρόωρη)","Γέννηση ζώντος (τελειόμηνη)"];
+const RH_LOSS=new Set(["Αυτόματη αποβολή","Βιοχημική κύηση","Παλίνδρομη κύηση (missed)","Ενδομήτριος θάνατος (≥20 εβδ.)"]);
+const RH_LIVE=new Set(["Γέννηση ζώντος (πρόωρη)","Γέννηση ζώντος (τελειόμηνη)"]);
+const RH_GEN=["Όχι","Ναι: ευπλοειδές","Ναι: ανευπλοειδές","Ναι: μόνο ιστολογική","Άγνωστο"];
+const RH_DONE=["Όχι","Φυσιολογικό","Παθολογικό","Εκκρεμεί"];
+function rhStats(p){
+  const L=((p.rh||{}).preg||[]).filter(x=>x.out||x.y);
+  const loss=L.filter(x=>RH_LOSS.has(x.out)).length, live=L.filter(x=>RH_LIVE.has(x.out)).length;
+  let type="";
+  if(loss>=2){const s=[...L].sort((a,b)=>(+a.y||0)-(+b.y||0));const fl=s.findIndex(x=>RH_LOSS.has(x.out)),fv=s.findIndex(x=>RH_LIVE.has(x.out));type=fv>=0&&fv<fl?"Δευτεροπαθής RPL (προηγήθηκε γέννηση ζώντος)":"Πρωτοπαθής RPL";}
+  else type=loss===1?"Δεν πληροί ορισμό RPL (1 απώλεια)":"Δεν πληροί ορισμό RPL";
+  return {n:L.length,loss,live,type};
+}
+function rhBMI(r){const h=+r.h_cm,w=+r.w_kg;return h>0&&w>0?(w/((h/100)**2)).toFixed(1).replace(".",","):"";}
+function gyHistHTML(p){
+  const r=p.rh=p.rh||{}, h=p.hist||{}, age=gyAge(p);
+  const F=(k,l,v,t="text",w="")=>`<label class="f${w}">${l}<input data-gf="${k}" type="${t}" value="${esc(v??"")}"></label>`;
+  const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:52px">${esc(v??"")}</textarea></label>`;
+  const S=(k,l,opts,v,w="")=>`<label class="f${w}">${l}<select data-gf="${k}"><option value=""></option>${opts.map(o=>`<option${v===o?" selected":""}>${o}</option>`).join("")}</select></label>`;
+  const Y=(k,l,note)=>{const v=r[k]||"";return `<div class="yn"><span class="ynl">${l}</span><span class="seg">${RH_YN.map(o=>`<button type="button" class="${v===o?"on "+(o==="Ναι"?"y":"n"):""}" data-yn="${k}" data-v="${o}">${o}</button>`).join("")}</span>${note&&v==="Ναι"?`<input class="ynn" data-gf="rh.${k}_n" placeholder="${esc(note)}" value="${esc(r[k+"_n"]||"")}">`:""}</div>`;};
+  const D=(k,l)=>{const v=r[k]||"";return `<div class="yn"><span class="ynl">${l}</span><span class="seg">${RH_DONE.map(o=>`<button type="button" class="${v===o?"on "+(o==="Παθολογικό"?"y":o==="Φυσιολογικό"?"g":"n"):""}" data-yn="${k}" data-v="${o}">${o}</button>`).join("")}</span></div>`;};
+  const st=rhStats(p), bmi=rhBMI(r), pg=r.preg&&r.preg.length?r.preg:[{}];
+  return `<div class="card rh"><h3>Ιστορικό</h3><p class="small muted">Γυναικολογικό / αναπαραγωγικό ιστορικό (έντυπο RPL). Πάτα ξανά μια επιλογή για να την καθαρίσεις.</p>
+  <details open><summary>Δημογραφικά και ζευγάρι</summary><div class="form">
+   <label class="f">Ηλικία γυναίκας<input disabled value="${age!==null?age+" ετών":"(από ημ. γέννησης)"}"></label>
+   ${F("rh.pt_age","Ηλικία συντρόφου",r.pt_age,"number")}${F("rh.h_cm","Ύψος (cm)",r.h_cm,"number")}${F("rh.w_kg","Βάρος (kg)",r.w_kg,"number")}
+   <label class="f">ΔΜΣ (αυτόματα)<input disabled value="${bmi}"></label>
+   ${F("rh.try","Διάρκεια προσπάθειας",r.try)}${F("rh.occ","Επάγγελμα γυναίκας",r.occ)}${F("rh.pt_occ","Επάγγελμα συντρόφου",r.pt_occ)}</div></details>
+  <details open><summary>Ιστορικό κυήσεων</summary>
+   <div class="tblwrap"><table class="rhpg"><thead><tr><th>#</th><th>Έτος</th><th>Εβδ.</th><th>Έκβαση</th><th>Ιστολ./γενετικός έλεγχος</th><th>Σχόλια</th><th></th></tr></thead><tbody>
+   ${pg.map((x,i)=>`<tr><td>${i+1}</td><td><input data-pg="${i}.y" type="number" value="${esc(x.y||"")}" style="width:78px"></td><td><input data-pg="${i}.ga" type="number" value="${esc(x.ga||"")}" style="width:60px"></td>
+   <td><select data-pg="${i}.out"><option value=""></option>${RH_OUT.map(o=>`<option${x.out===o?" selected":""}>${o}</option>`).join("")}</select></td>
+   <td><select data-pg="${i}.gen"><option value=""></option>${RH_GEN.map(o=>`<option${x.gen===o?" selected":""}>${o}</option>`).join("")}</select></td>
+   <td><input data-pg="${i}.n" value="${esc(x.n||"")}"></td><td><button class="btn sm" data-pgdel="${i}" title="Διαγραφή γραμμής">✕</button></td></tr>`).join("")}
+   </tbody></table></div>
+   <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px"><button class="btn sm" id="pgAdd">+ Κύηση</button>
+   <span class="chip">Κυήσεις: ${st.n}</span><span class="chip">Απώλειες: ${st.loss}</span><span class="chip"> Ζώντα τέκνα: ${st.live}</span><span class="chip ${st.loss>=2?"acc":""}">${st.type}</span></div>
+   <p class="small muted">RPL: απώλεια ≥2 κυήσεων. Εξωμήτριος και μύλη κύηση δεν προσμετρώνται (ESHRE, 2022).</p></details>
+  <details open><summary>Γυναικολογικό ιστορικό</summary><div class="form">
+   ${F("hist.menarche","Εμμηναρχή (ηλικία)",h.menarche,"number")}${F("rh.cyc_len","Διάρκεια κύκλου (ημέρες)",r.cyc_len,"number")}
+   ${S("rh.cyc_reg","Κανονικότητα κύκλου",["Κανονικός","Ακανόνιστος","Ολιγομηνόρροια","Αμηνόρροια"],r.cyc_reg)}${F("hist.lmp","ΤΕΡ",h.lmp,"date")}
+   ${F("rh.flow","Ροή / δυσμηνόρροια",r.flow,"text"," wide")}${F("hist.contra","Αντισυλληπτική μέθοδος (πριν)",h.contra)}${F("hist.meno","Εμμηνόπαυση (ηλικία) / ΘΟΥ",h.meno)}</div>
+   <div class="yngrid">${Y("endo","Ενδομητρίωση")}${Y("pcos","PCOS")}${Y("fib","Ινομυώματα","αριθμός / εντόπιση (FIGO)")}${Y("polyp","Ενδομήτριοι πολύποδες")}${Y("adh","Ενδομήτριες συμφύσεις")}${Y("anom","Συγγενής ανωμαλία μήτρας","τύπος")}
+   ${Y("cxsurg","Χειρουργείο τραχήλου (κωνοειδεκτομή/LEEP)")}${Y("utsurg","Άλλο χειρουργείο μήτρας","ποιο")}${Y("ce","Χρόνια ενδομητρίτιδα")}${Y("sti","Ιστορικό λοιμώξεων / ΣΜΝ","ποια")}${Y("vitd","Μέτρηση βιταμίνης D")}${Y("folic","Φυλλικό οξύ στην κύηση")}</div>
+   <div class="form">${T("hist.psh","Χειρουργεία",h.psh)}</div></details>
+  <details open><summary>Παθολογικό και οικογενειακό ιστορικό</summary>
+   <div class="yngrid">${Y("thy","Γνωστή θυρεοειδοπάθεια","ποια")}${Y("dm","Σακχαρώδης διαβήτης","τύπος")}${Y("ai","Αυτοάνοσο νόσημα","ποιο")}${Y("vte","Προσωπικό ιστορικό VTE")}${Y("fthr","Οικογενειακό ιστορικό θρομβοφιλίας/VTE")}${Y("fmis","Οικογενειακό ιστορικό αποβολών")}${Y("retin","Ρετινόλη το τελευταίο εξάμηνο")}</div>
+   <div class="form">${F("hist.meds","Φαρμακευτική αγωγή",h.meds,"text"," wide")}${F("hist.allergy","Αλλεργίες",h.allergy,"text"," wide")}
+   ${T("hist.pmh","Άλλο ατομικό αναμνηστικό",h.pmh)}${T("hist.fam","Οικογενειακό (Ca μαστού, ωοθηκών, ενδομητρίου, παχέος, BRCA/Lynch)",h.fam)}</div></details>
+  <details open><summary>Τρόπος ζωής (γυναίκα και σύντροφος)</summary>
+   <div class="yngrid">${Y("smk","Κάπνισμα: γυναίκα","τσιγάρα/ημέρα")}${Y("pt_smk","Κάπνισμα: σύντροφος","τσιγάρα/ημέρα")}${Y("alc","Αλκοόλ: γυναίκα","μονάδες/εβδ.")}${Y("pt_alc","Αλκοόλ: σύντροφος","μονάδες/εβδ.")}${Y("caf","Καφεΐνη","mg ή φλιτζάνια/ημέρα")}${Y("exer","Άσκηση","είδος / συχνότητα")}</div></details>
+  <details open><summary>Ανδρικός παράγοντας</summary>
+   <div class="yngrid">${D("semen","Προηγούμενο σπερμοδιάγραμμα")}</div><div class="form">${F("rh.semen_n","Σχόλια σπερμοδιαγράμματος",r.semen_n,"text"," wide")}</div></details>
+  <details open><summary>Έλεγχος που έχει ήδη διενεργηθεί</summary>
+   <div class="yngrid">${D("t_apl","Αντιφωσφολιπιδικά (LA/ACA/β2GPI)")}${D("t_thy","TSH / anti-TPO")}${D("t_3d","3D υπερηχογράφημα μήτρας")}${D("t_kar","Γονικός καρυότυπος")}${D("t_poc","Γενετική ανάλυση ιστού κύησης")}${D("t_thr","Έλεγχος κληρονομικής θρομβοφιλίας")}${D("t_ana","ANA")}${D("t_sdf","Sperm DNA fragmentation")}</div>
+   <div class="form">${T("rh.t_find","Ευρήματα / αποτελέσματα προηγούμενου ελέγχου",r.t_find)}</div></details>
+  <details open><summary>Κλινική εξέταση και ψυχολογική εκτίμηση</summary><div class="form">
+   ${F("rh.bp","Αρτηριακή πίεση",r.bp)}${F("rh.gynex","Γυναικολογική εξέταση: ευρήματα",r.gynex,"text"," wide")}
+   ${S("rh.psy","Ψυχολογική κατάσταση / ανάγκη υποστήριξης",["Καλή, χωρίς ανάγκη","Άγχος / στενοχώρια","Χρειάζεται υποστήριξη","Παραπομπή σε ψυχολόγο"],r.psy," wide")}
+   ${T("rh.plan","Σχέδιο επόμενης επίσκεψης / σχόλια ιατρού",r.plan)}</div>
+   <p class="small muted">Επόμενα βήματα διερεύνησης και αντιμετώπισης: ESHRE Guideline (Update 2022).</p></details>
+  ${h.gp||h.cycle||h.smoke?`<details><summary>Παλιά πεδία ελεύθερου κειμένου</summary><div class="form">${F("hist.gp","Μαιευτικό (G/P)",h.gp,"text"," wide")}${F("hist.cycle","Κύκλος",h.cycle,"text"," wide")}${F("hist.smoke","Κάπνισμα",h.smoke,"text"," wide")}</div></details>`:""}
+  </div>`;
+}
+function gyHistBind(p){
+  const r=p.rh=p.rh||{};
+  document.querySelectorAll("[data-yn]").forEach(b=>b.onclick=()=>{const k=b.dataset.yn;r[k]=r[k]===b.dataset.v?"":b.dataset.v;save();gyRender();});
+  document.querySelectorAll("[data-pg]").forEach(el=>el.onchange=()=>{const [i,k]=el.dataset.pg.split(".");r.preg=r.preg&&r.preg.length?r.preg:[{}];r.preg[+i]=r.preg[+i]||{};r.preg[+i][k]=el.value.trim();save();if(k==="out"||k==="y")setTimeout(gyRender,0);});
+  document.querySelectorAll("[data-pgdel]").forEach(b=>b.onclick=()=>{r.preg=(r.preg||[]).filter((_,i)=>i!==+b.dataset.pgdel);save();gyRender();});
+  const a=$("#pgAdd");if(a)a.onclick=()=>{r.preg=r.preg&&r.preg.length?r.preg:[{}];r.preg.push({});save();gyRender();};
 }
 /* ================= ΕΚΚΙΝΗΣΗ ================= */
 loadLocal();
@@ -3360,7 +3444,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795900034";
+const BUILD="1795901629";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
