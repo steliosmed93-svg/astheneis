@@ -468,18 +468,18 @@ details.acc summary{cursor:pointer;padding:11px 0;font-weight:600}
 
 </style>
 <style id="patpal">
-:root{--ink:#2A2450;--ink-2:#4E4878;--ink-3:#736E93;--paper:#F6F4FF;--card:#ffffff;--line:#DCD7FB;--tint:#EEEBFF;
---accent:#5B4BD6;--accent-soft:#E9E5FF;--teal:#9A6A00;--teal-soft:#FFF1C9}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#ECEAFB;--ink-2:#C4C0E6;--ink-3:#9893BF;--paper:#15132A;--card:#1E1B36;--line:#332E57;--tint:#24204A;--accent:#B3A9FF;--accent-soft:#2E2858;--teal:#F5C35C;--teal-soft:#3A2E10}}
-:root[data-theme="dark"]{--ink:#ECEAFB;--ink-2:#C4C0E6;--ink-3:#9893BF;--paper:#15132A;--card:#1E1B36;--line:#332E57;--tint:#24204A;--accent:#B3A9FF;--accent-soft:#2E2858;--teal:#F5C35C;--teal-soft:#3A2E10}
+:root{--ink:#2A2450;--ink-2:#4E4878;--ink-3:#736E93;--paper:#F8F7FF;--card:#ffffff;--line:#E3DFFB;--tint:#F1EEFF;--accent:#5B4BD6;--accent-soft:#ECE8FF;--teal:#9A6A00;--teal-soft:#FFF4D6;--ok:#2d7a46;--ok-soft:#e5f3e9;--warn:#a46200;--warn-soft:#fbf0dc;--crit:#b3261e;--crit-soft:#fbe7e5;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#2A2450;--ink-2:#4E4878;--ink-3:#736E93;--paper:#F8F7FF;--card:#ffffff;--line:#E3DFFB;--tint:#F1EEFF;--accent:#5B4BD6;--accent-soft:#ECE8FF;--teal:#9A6A00;--teal-soft:#FFF4D6;--ok:#2d7a46;--ok-soft:#e5f3e9;--warn:#a46200;--warn-soft:#fbf0dc;--crit:#b3261e;--crit-soft:#fbe7e5;color-scheme:light}}
+:root[data-theme="dark"]{--ink:#2A2450;--ink-2:#4E4878;--ink-3:#736E93;--paper:#F8F7FF;--card:#ffffff;--line:#E3DFFB;--tint:#F1EEFF;--accent:#5B4BD6;--accent-soft:#ECE8FF;--teal:#9A6A00;--teal-soft:#FFF4D6;--ok:#2d7a46;--ok-soft:#e5f3e9;--warn:#a46200;--warn-soft:#fbf0dc;--crit:#b3261e;--crit-soft:#fbe7e5;color-scheme:light}
+html,body{background:#F8F7FF}
 .btn.pri{background:#F2B33D!important;border-color:#E0A12A!important;color:#3F2C00!important}
 .btn.pri:hover{background:#F5C15A!important}
-nav.side{background:linear-gradient(0deg,var(--card),var(--card))}
+nav.side{background:#ffffff!important}
+.card,details.acc,.exitem,.phit{background:#ffffff}
 .topbar{background:#6656E0!important;color:#fff}.topbar .btn{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.35);color:#fff}
 .topbar .brand,.topbar .brand-kicker{color:#fff!important}
 .brand-kicker{color:#C99418!important}
 .navlink.on{background:var(--accent-soft)!important;color:var(--accent)!important}
-h1{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -3360,7 +3360,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795899853";
+const BUILD="1795900034";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
