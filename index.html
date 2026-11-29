@@ -3393,12 +3393,6 @@ function pageGyn(id){
    ${T("info.notes","Σημειώσεις",i.notes)}</div></div>
   ${gyHistHTML(p)}
   ${gyCritHTML(p)}
-  <div class="card"><h3>Προληπτικός έλεγχος</h3><div class="form">
-   ${F("scr.cx_d","Τελευταίος τραχηλικός έλεγχος",s.cx_d,"date")}
-   <label class="f">Είδος<select data-gf="scr.cx_t">${GYN_CX.map(o=>`<option${(s.cx_t||"")===o?" selected":""}>${o}</option>`).join("")}</select></label>
-   ${F("scr.cx_res","Σχόλιο αποτελέσματος",s.cx_res,"text"," wide")}</div>${gyCxHTML(p)}<div class="form">
-   ${F("scr.hpvvac","Εμβόλιο HPV (δόσεις / έτος)",s.hpvvac)}${F("scr.mmg_d","Τελευταία μαστογραφία",s.mmg_d,"date")}${F("scr.mmg_res","Αποτέλεσμα (BI-RADS)",s.mmg_res)}
-   ${F("scr.dexa_d","Τελευταία μέτρηση οστικής πυκνότητας",s.dexa_d,"date")}${F("scr.dexa_res","Αποτέλεσμα (T-score)",s.dexa_res)}</div></div>
   ${examsHTML("gyn",p.id)}${photosHTML("gyn",p.id)}
   <div class="row" style="margin-top:18px"><button class="btn danger" id="gyDel">Διαγραφή καρτέλας</button></div></div>`;
 }
@@ -3421,6 +3415,17 @@ function gyBind(id){
   document.querySelectorAll("[data-gyv]").forEach(b=>b.onclick=()=>gyVisitForm(p,p.visits.find(v=>v.id===b.dataset.gyv)));
   $("#gyPrint").onclick=()=>window.print();
   $("#gyDel").onclick=()=>{openDlg(`<h3 style="margin-top:0">Διαγραφή καρτέλας</h3><p>Να διαγραφεί οριστικά η γυναικολογική καρτέλα <b>${esc(p.info.name||"χωρίς όνομα")}</b> με όλες τις επισκέψεις;</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="dGo">Διαγραφή</button></div>`);$("#dGo").onclick=()=>{DB.gyn=DB.gyn.filter(x=>x.id!==p.id);save();closeDlg();location.hash="tracker";};};
+}
+
+function gyScrHTML(p){
+  const s=p.scr||{};
+  const F=(k,l,v,t="text",w="")=>`<label class="f${w}">${l}<input data-gf="${k}" type="${t}" value="${esc(v??"")}"></label>`;
+  return `<div class="form">
+   ${F("scr.cx_d","Τελευταίος τραχηλικός έλεγχος",s.cx_d,"date")}
+   <label class="f">Είδος<select data-gf="scr.cx_t">${GYN_CX.map(o=>`<option${(s.cx_t||"")===o?" selected":""}>${o}</option>`).join("")}</select></label>
+   ${F("scr.cx_res","Σχόλιο αποτελέσματος",s.cx_res,"text"," wide")}</div>${gyCxHTML(p)}<div class="form">
+   ${F("scr.hpvvac","Εμβόλιο HPV (δόσεις / έτος)",s.hpvvac)}${F("scr.mmg_d","Τελευταία μαστογραφία",s.mmg_d,"date")}${F("scr.mmg_res","Αποτέλεσμα (BI-RADS)",s.mmg_res)}
+   ${F("scr.dexa_d","Τελευταία μέτρηση οστικής πυκνότητας",s.dexa_d,"date")}${F("scr.dexa_res","Αποτέλεσμα (T-score)",s.dexa_res)}</div>`;
 }
 /* ===== Δομημένο γυναικολογικό / αναπαραγωγικό ιστορικό (έντυπο RPL) ===== */
 const RH_YN=["Ναι","Όχι"];
@@ -3484,6 +3489,7 @@ function gyHistHTML(p){
    <div class="yngrid">${Y("smk","Κάπνισμα: γυναίκα","τσιγάρα/ημέρα")}${Y("pt_smk","Κάπνισμα: σύντροφος","τσιγάρα/ημέρα")}${Y("alc","Αλκοόλ: γυναίκα","μονάδες/εβδ.")}${Y("pt_alc","Αλκοόλ: σύντροφος","μονάδες/εβδ.")}${Y("caf","Καφεΐνη","mg ή φλιτζάνια/ημέρα")}${Y("exer","Άσκηση","είδος / συχνότητα")}</div>${SN("sec5")}</details>
   <details open><summary>Ανδρικός παράγοντας</summary>
    <div class="yngrid">${D("semen","Προηγούμενο σπερμοδιάγραμμα")}</div>${SN("sec6")}</details>
+  <details open id="scrsec"><summary>Προληπτικός έλεγχος</summary>${gyScrHTML(p)}</details>
   <details open><summary>Έλεγχος που έχει ήδη διενεργηθεί</summary>
    <div class="yngrid">${D("t_apl","Αντιφωσφολιπιδικά (LA/ACA/β2GPI)")}${D("t_thy","TSH / anti-TPO")}${D("t_3d","3D υπερηχογράφημα μήτρας")}${D("t_kar","Γονικός καρυότυπος")}${D("t_poc","Γενετική ανάλυση ιστού κύησης")}${D("t_thr","Έλεγχος κληρονομικής θρομβοφιλίας")}${D("t_ana","ANA")}${D("t_sdf","Sperm DNA fragmentation")}</div>
    <div class="form">${T("rh.t_find","Ευρήματα / αποτελέσματα προηγούμενου ελέγχου",r.t_find)}</div>${SN("sec7")}</details>
@@ -3946,7 +3952,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795968178";
+const BUILD="1795970409";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
