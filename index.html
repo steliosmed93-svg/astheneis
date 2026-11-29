@@ -141,6 +141,7 @@ main{min-width:0}
 .crsum{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.crchip{font-size:12.5px;padding:4px 10px;border-radius:999px;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--card)}.crchip.crit{background:var(--crit-soft);border-color:var(--crit);color:var(--crit)}.crchip.warn{background:var(--warn-soft);border-color:var(--warn)}.crchip.ok{background:var(--ok-soft)}.crchip.info{background:var(--teal-soft)}
 .autot{font-size:11.5px;color:var(--ink-3);font-style:italic}.seg button.auto{outline:1.5px dashed var(--ink-3);outline-offset:-3px;color:var(--ink)}
 .crref{margin-top:8px;font-size:12px}
+.gtsel{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.gtsel button{border:1px solid var(--line);background:var(--card);color:var(--ink-2);border-radius:999px;padding:5px 12px;font:inherit;font-size:13.5px;cursor:pointer}.gtsel button.on{background:var(--crit);border-color:var(--crit);color:#fff}
 .calc .chk{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 0 0;font-size:14px}.calc .f.wide{grid-column:1/-1}
 .rh textarea{resize:vertical}
 .alert{display:flex;gap:10px;padding:10px 12px;border-radius:6px;margin-bottom:8px;border:1px solid var(--line);background:var(--card)}
@@ -3355,7 +3356,8 @@ function gyAlerts(p){
     if(!s.cx_d) A.push(["warn","Τραχηλικός έλεγχος: δεν έχει καταγραφεί",lab+". Καταχώρισε την τελευταία εξέταση στον «Προληπτικό έλεγχο»."]);
     else{const due=gyAddY(s.cx_d,iv);if(due<=today)A.push(["crit","Τραχηλικός έλεγχος: εκπρόθεσμος από "+gyFmtD(due),lab+"."]);else A.push(["ok","Επόμενος τραχηλικός έλεγχος: "+gyFmtD(due),lab+"."]);}
   }
-  if(s.cx_res&&/ASC|LSIL|HSIL|AGC|θετικ|CIN|16|18/i.test(s.cx_res)) A.push(["crit","Παθολογικό αποτέλεσμα τραχηλικού ελέγχου","«"+s.cx_res+"». Ο χρόνος επανελέγχου ορίζεται από τον αλγόριθμο διαχείρισης, όχι από το πρόγραμμα ρουτίνας."]);
+  {const r=typeof cxRec==="function"?cxRec(s,age):null;if(r&&(r.k==="crit"||r.k==="warn"))A.push([r.k,"Τραχηλικός έλεγχος: "+r.t,"Κυτταρολογία: "+(s.cx_cyt||"–")+" · HPV: "+(s.cx_hpv||"–")+(s.cx_gt?" ("+s.cx_gt+")":"")+". ASCCP 2019."]);
+   else if(!r&&s.cx_res&&/ASC|LSIL|HSIL|AGC|θετικ|CIN|16|18/i.test(s.cx_res)) A.push(["crit","Παθολογικό αποτέλεσμα τραχηλικού ελέγχου","«"+s.cx_res+"». Ο χρόνος επανελέγχου ορίζεται από τον αλγόριθμο διαχείρισης, όχι από το πρόγραμμα ρουτίνας."]);}
   if(age!==null&&age>=50&&age<=69){
     if(!s.mmg_d) A.push(["warn","Μαστογραφία: δεν έχει καταγραφεί","Ενδεικτικά ανά 2 έτη στις 50–69 (Προλαμβάνω)."]);
     else{const due=gyAddY(s.mmg_d,2);A.push(due<=today?["crit","Μαστογραφία: εκπρόθεσμη από "+gyFmtD(due),"Ενδεικτικά ανά 2 έτη στις 50–69."]:["ok","Επόμενη μαστογραφία: "+gyFmtD(due),"Ενδεικτικά ανά 2 έτη στις 50–69."]);}
@@ -3393,7 +3395,7 @@ function pageGyn(id){
   <div class="card"><h3>Προληπτικός έλεγχος</h3><div class="form">
    ${F("scr.cx_d","Τελευταίος τραχηλικός έλεγχος",s.cx_d,"date")}
    <label class="f">Είδος<select data-gf="scr.cx_t">${GYN_CX.map(o=>`<option${(s.cx_t||"")===o?" selected":""}>${o}</option>`).join("")}</select></label>
-   ${F("scr.cx_res","Αποτέλεσμα (π.χ. NILM, HPV αρνητικό, ASC-US)",s.cx_res,"text"," wide")}
+   ${F("scr.cx_res","Σχόλιο αποτελέσματος",s.cx_res,"text"," wide")}</div>${gyCxHTML(p)}<div class="form">
    ${F("scr.hpvvac","Εμβόλιο HPV (δόσεις / έτος)",s.hpvvac)}${F("scr.mmg_d","Τελευταία μαστογραφία",s.mmg_d,"date")}${F("scr.mmg_res","Αποτέλεσμα (BI-RADS)",s.mmg_res)}
    ${F("scr.dexa_d","Τελευταία μέτρηση οστικής πυκνότητας",s.dexa_d,"date")}${F("scr.dexa_res","Αποτέλεσμα (T-score)",s.dexa_res)}</div></div>
   ${examsHTML("gyn",p.id)}${photosHTML("gyn",p.id)}
@@ -3413,7 +3415,7 @@ function gyRender(){const id=(location.hash||"").slice(4),y=window.scrollY;$("#v
 function gyBind(id){
   const p=gyById(id);if(!p)return;
   document.querySelectorAll("[data-gf]").forEach(el=>el.onchange=()=>{const [a,b]=el.dataset.gf.split(".");p[a]=p[a]||{};p[a][b]=el.value.trim();save();if(/dob|cx_|mmg_|name|allergy|h_cm|w_kg|^c_/.test(b))setTimeout(gyRender,0);});
-  gyHistBind(p);gyCritBind();
+  gyHistBind(p);gyCritBind();gyCxBind(p);
   $("#gyAddV").onclick=()=>gyVisitForm(p);
   document.querySelectorAll("[data-gyv]").forEach(b=>b.onclick=()=>gyVisitForm(p,p.visits.find(v=>v.id===b.dataset.gyv)));
   $("#gyPrint").onclick=()=>window.print();
@@ -3639,6 +3641,81 @@ function gyCritBind(){
   document.querySelectorAll(".crcard details").forEach(d=>d.ontoggle=()=>{const k=d.id;d.open?rhOpen.add(k):rhOpen.delete(k);});
   document.querySelectorAll("[data-crgo]").forEach(a=>a.onclick=e=>{e.preventDefault();const d=$("#cr_"+a.dataset.crgo);d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"});});
 }
+/* ===== Τραχηλικός έλεγχος: Bethesda, HPV γονοτύπηση και σύσταση κατά ASCCP 2019 (ενημερώσεις έως 2023) ===== */
+const CX_CYT=["NILM (αρνητικό για ενδοεπιθηλιακή βλάβη)","NILM, χωρίς ζώνη μετάπλασης","ASC-US","LSIL","ASC-H","HSIL","AGC-NOS (άτυπα αδενικά κύτταρα)","AGC υπέρ νεοπλασίας","AIS (αδενοκαρκίνωμα in situ)","Άτυπα ενδομητρικά κύτταρα","Καρκίνωμα (πλακώδες ή αδενοκαρκίνωμα)","Μη ικανοποιητικό δείγμα"];
+const CX_HPV=["Αρνητικό (μη ανιχνεύσιμο)","Θετικό"];
+const CX_GT=["16","18","31","33","35","39","45","51","52","56","58","59","66","68"];
+const CX_HX=["Χωρίς ή άγνωστο ιστορικό / προηγούμενος έλεγχος αρνητικός","Προηγούμενο θετικό HPV χωρίς CIN2+ (επανέλεγχος στο 1 έτος)","Μετά από θεραπεία για CIN2/CIN3"];
+const CX_REF=["Perkins, R. B., Guido, R. S., Castle, P. E., et al. (2020). 2019 ASCCP risk-based management consensus guidelines for abnormal cervical cancer screening tests and cancer precursors. Journal of Lower Genital Tract Disease, 24(2), 102–131. https://doi.org/10.1097/LGT.0000000000000525",
+ "Perkins, R. B., Guido, R. S., Castle, P. E., et al. (2024). 2019 ASCCP risk-based management consensus guidelines: Updates through 2023. Journal of Lower Genital Tract Disease, 28(1), 3–6. https://doi.org/10.1097/LGT.0000000000000788"];
+function cxRec(s,age){
+  const cyt=s.cx_cyt||"", hpv=s.cx_hpv||"", gt=(s.cx_gt||"").split(",").filter(Boolean), hx=s.cx_hx||CX_HX[0], preg=s.cx_preg==="1";
+  if(!cyt&&!hpv) return null;
+  const pos=hpv==="Θετικό", neg=hpv.startsWith("Αρνητικό"), h16=pos&&gt.includes("16"), h18=pos&&gt.includes("18"), h1618=h16||h18;
+  const C=k=>cyt.startsWith(k);
+  const out=(k,t,d)=>({k,t,d:d||""});
+  const pregNote=preg?" Στην κύηση: δεν γίνεται απόξεση ενδοτραχήλου (ECC) ούτε λήψη ενδομητρίου, και η άμεση θεραπεία (LEEP) δεν συνιστάται· η κολποσκόπηση γίνεται με τις ίδιες ενδείξεις, με βιοψία μόνο σε υποψία CIN2+ ή καρκίνου. Σε ASC-US ή LSIL με θετικό HPV είναι αποδεκτή η αναβολή της κολποσκόπησης έως τουλάχιστον 4 εβδομάδες μετά τον τοκετό.":"";
+  const gtNote=pos&&!gt.length?" Αν γίνει γονοτύπηση, HPV 16/18 οδηγεί σε κολποσκόπηση ακόμη και με NILM.":"";
+  let r;
+  if(age!==null&&age<21) return out("info","Ηλικία <21: δεν συνιστάται έλεγχος για καρκίνο τραχήλου","Αν υπάρχει ήδη αποτέλεσμα ASC-H ή HSIL, συνιστάται κολποσκόπηση.");
+  if(C("Καρκίνωμα")) r=out("crit","Άμεση κολποσκόπηση με βιοψία και παραπομπή σε γυναικολόγο-ογκολόγο","Κυτταρολογία ύποπτη για καρκίνο.");
+  else if(C("Άτυπα ενδομητρικά")) r=out("crit","Λήψη ενδομητρίου και ενδοτραχηλικού δείγματος","Αν δεν βρεθεί παθολογία ενδομητρίου, ακολουθεί κολποσκόπηση (αποδεκτή και ταυτόχρονα).");
+  else if(C("AGC")||C("AIS")) r=out("crit","Κολποσκόπηση με δειγματοληψία ενδοτραχήλου (ECC)"+((age!==null&&age>=35)?" και λήψη ενδομητρίου":""),"Λήψη ενδομητρίου σε ηλικία ≥35 ή σε κίνδυνο για νεοπλασία ενδομητρίου (π.χ. ανεξήγητη αιμορραγία, παχυσαρκία). Ανεξάρτητα από το HPV."+(C("AGC υπέρ")||C("AIS")?" Αν δεν βρεθεί διηθητική νόσος, συνιστάται διαγνωστική εκτομή (κωνοειδής).":""));
+  else if(hx===CX_HX[2]){
+    if(pos||(cyt&&!C("NILM")&&!C("Μη ικανοποιητικό"))) r=out("crit","Κολποσκόπηση με βιοψίες","Θετικός έλεγχος μετά από θεραπεία CIN2+.");
+    else r=out("ok","Επανάληψη HPV ή συνεξέτασης σε 12 μήνες","Μετά τη θεραπεία: HPV/συνεξέταση στους 6, 18 και 30 μήνες. Με 3 αρνητικά αποτελέσματα, έλεγχος ανά 3 έτη για τουλάχιστον 25 έτη.");
+  }
+  else if(age!==null&&age<25){
+    if(C("HSIL")||C("ASC-H")) r=out("crit","Κολποσκόπηση","Κάτω από 25 ετών η άμεση θεραπεία χωρίς βιοψία δεν συνιστάται.");
+    else if(C("ASC-US")) r=neg?out("ok","Επόμενος έλεγχος σε 3 έτη (κυτταρολογία)","ASC-US με αρνητικό HPV."):out("warn","Επανάληψη κυτταρολογίας σε 1 έτος","ASC-US σε ηλικία 21–24. Αν επιμένει ASC-US ή LSIL μετά από 2 χρόνια, κολποσκόπηση.");
+    else if(C("LSIL")) r=out("warn","Επανάληψη κυτταρολογίας σε 1 έτος","LSIL σε ηλικία 21–24.");
+    else if(C("Μη ικανοποιητικό")) r=out("warn","Επανάληψη κυτταρολογίας σε 2–4 μήνες","");
+    else r=out("ok","Επόμενος έλεγχος σε 3 έτη (κυτταρολογία)","Ηλικία 21–24.");
+  }
+  else if(C("Μη ικανοποιητικό")) r=pos?out("warn","Επανάληψη κυτταρολογίας σε 2–4 μήνες ή κολποσκόπηση","Μη ικανοποιητικό δείγμα με θετικό HPV: αποδεκτή και η κολποσκόπηση."):out("warn","Επανάληψη ελέγχου σε 2–4 μήνες","Μη ικανοποιητικό δείγμα.");
+  else if(C("HSIL")){
+    if(h16&&!preg) r=out("crit","Άμεση θεραπεία (LEEP) προτιμάται· αποδεκτή και κολποσκόπηση με βιοψίες","HSIL με HPV 16: άμεσος κίνδυνος CIN3+ ≥60%. Προϋπόθεση: μη έγκυος, ηλικία ≥25.");
+    else if(pos&&!preg) r=out("crit","Άμεση θεραπεία (LEEP) ή κολποσκόπηση με βιοψίες","HSIL με θετικό HPV: και οι δύο επιλογές αποδεκτές (κοινή απόφαση με την ασθενή).");
+    else r=out("crit","Κολποσκόπηση με βιοψίες",neg?"HSIL με αρνητικό HPV.":"HSIL.");
+  }
+  else if(C("ASC-H")) r=out("crit","Κολποσκόπηση","ASC-H: κολποσκόπηση ανεξάρτητα από το HPV.");
+  else if(!hpv){
+    if(C("ASC-US")) r=out("warn","Reflex έλεγχος HPV (προτιμάται) ή επανάληψη κυτταρολογίας σε 1 έτος","ASC-US χωρίς αποτέλεσμα HPV. Αν HPV θετικό: κολποσκόπηση.");
+    else if(C("LSIL")) r=out("crit","Κολποσκόπηση","LSIL χωρίς αποτέλεσμα HPV.");
+    else r=out("ok","Επόμενος έλεγχος σε 3 έτη (κυτταρολογία)","Σε ηλικία 25–65 προτιμάται έλεγχος με HPV ανά 5 έτη.");
+  }
+  else if(h1618) r=out("crit","Κολποσκόπηση","Θετικό HPV "+[h16?"16":"",h18?"18":""].filter(Boolean).join(" και ")+(cyt?" με "+cyt.split(" (")[0]:"")+": κολποσκόπηση ανεξάρτητα από την κυτταρολογία."+(cyt?"":" Συνιστάται και reflex κυτταρολογία."));
+  else if(pos){
+    if(!cyt) r=out("warn","Χρειάζεται reflex κυτταρολογία","Θετικό HPV (όχι 16/18) χωρίς κυτταρολογία: η διαχείριση εξαρτάται από το αποτέλεσμα της κυτταρολογίας.");
+    else if(C("ASC-US")||C("LSIL")) r=out("crit","Κολποσκόπηση","Θετικό HPV με "+cyt.split(" (")[0]+".");
+    else if(hx===CX_HX[1]) r=out("crit","Κολποσκόπηση","Επίμονα θετικό HPV σε δεύτερο συνεχόμενο έλεγχο.");
+    else r=out("warn","Επανάληψη HPV ή συνεξέτασης σε 1 έτος","Θετικό HPV (όχι 16/18) με NILM: άμεσος κίνδυνος CIN3+ κάτω από το όριο κολποσκόπησης.");
+  }
+  else if(neg){
+    if(C("LSIL")) r=out("warn","Επανάληψη HPV ή συνεξέτασης σε 1 έτος","LSIL με αρνητικό HPV.");
+    else if(C("ASC-US")) r=out("ok","Επόμενος έλεγχος σε 3 έτη","ASC-US με αρνητικό HPV.");
+    else if(hx===CX_HX[1]) r=out("ok","Επόμενος έλεγχος σε 3 έτη","Αρνητικός επανέλεγχος μετά από θετικό HPV.");
+    else r=out("ok","Επόμενος έλεγχος σε 5 έτη","Αρνητικό HPV"+(cyt?" με "+cyt.split(" (")[0]:"")+(age!==null&&age>65?". Σε ηλικία >65 με επαρκή αρνητικό προηγούμενο έλεγχο, ο έλεγχος μπορεί να διακοπεί.":"."));
+  }
+  else r=out("info","Συμπλήρωσε τα αποτελέσματα","");
+  if(preg&&r.k!=="ok"){r.d+=pregNote;if(/LEEP/.test(r.t))r.t="Κολποσκόπηση με βιοψίες";}
+  if(r.k==="warn"||r.k==="ok") r.d+=gtNote;
+  return r;
+}
+function gyCxHTML(p){
+  const s=p.scr||{}, age=gyAge(p), gt=(s.cx_gt||"").split(",").filter(Boolean);
+  const S=(k,l,opts,v)=>`<label class="f">${l}<select data-gf="scr.${k}"><option value=""></option>${opts.map(o=>`<option${v===o?" selected":""}>${o}</option>`).join("")}</select></label>`;
+  const r=cxRec(s,age);
+  return `<div class="form">
+   ${S("cx_cyt","Κυτταρολογία (Bethesda)",CX_CYT,s.cx_cyt)}${S("cx_hpv","HPV DNA (υψηλού κινδύνου)",CX_HPV,s.cx_hpv)}</div>
+   ${s.cx_hpv==="Θετικό"?`<div class="yn" style="border:0"><span class="ynl">Γονότυποι (πάτα όσους βρέθηκαν· κανένας = χωρίς γονοτύπηση)</span></div><div class="gtsel">${CX_GT.map(g=>`<button type="button" class="${gt.includes(g)?"on":""}" data-gt="${g}">${g}</button>`).join("")}</div>`:""}
+   <div class="form">${S("cx_hx","Προηγούμενο ιστορικό",CX_HX,s.cx_hx)}<label class="f">Κύηση<select data-gf="scr.cx_preg"><option value="">Όχι</option><option value="1"${s.cx_preg==="1"?" selected":""}>Ναι</option></select></label></div>
+   ${r?`<div class="crv ${r.k}"><b>Σύσταση: ${esc(r.t)}</b>${r.d?`<span class="small">${esc(r.d)}</span>`:""}</div>`:""}
+   <p class="small muted crref">Περίληψη των κανόνων για τα συνήθη σενάρια. Για σύνθετο ιστορικό (π.χ. προηγούμενη κολποσκόπηση χωρίς CIN2+, ανοσοκαταστολή) χρησιμοποίησε την εφαρμογή ASCCP Management Guidelines. ${CX_REF.join(" · ")}</p>`;
+}
+function gyCxBind(p){
+  document.querySelectorAll("[data-gt]").forEach(b=>b.onclick=()=>{const s=p.scr=p.scr||{};let g=(s.cx_gt||"").split(",").filter(Boolean);const v=b.dataset.gt;g=g.includes(v)?g.filter(x=>x!==v):[...g,v];s.cx_gt=g.sort((a,c)=>a-c).join(",");save();gyRender();});
+}
 /* ================= ΥΠΟΛΟΓΙΣΤΕΣ ΜΑΙΕΥΤΙΚΗΣ & ΓΥΝΑΙΚΟΛΟΓΙΑΣ ================= */
 const CALC_REF={
  crl:"Robinson, H. P., & Fleming, J. E. (1975). A critical evaluation of sonar \"crown-rump length\" measurements. British Journal of Obstetrics and Gynaecology, 82(9), 702–710. https://doi.org/10.1111/j.1471-0528.1975.tb00710.x",
@@ -3849,7 +3926,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795967376";
+const BUILD="1795967912";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
