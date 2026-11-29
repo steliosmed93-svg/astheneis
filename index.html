@@ -3355,7 +3355,7 @@ function gyVisitForm(p,v){
 function gyRender(){const id=(location.hash||"").slice(4),y=window.scrollY;$("#view").innerHTML=pageGyn(id);gyBind(id);window.scrollTo(0,y);}
 function gyBind(id){
   const p=gyById(id);if(!p)return;
-  document.querySelectorAll("[data-gf]").forEach(el=>el.onchange=()=>{const [a,b]=el.dataset.gf.split(".");p[a]=p[a]||{};p[a][b]=el.value.trim();save();if(/dob|cx_|mmg_|name|allergy|h_cm|w_kg/.test(b))setTimeout(gyRender,0);});
+  document.querySelectorAll("[data-gf]").forEach(el=>el.onchange=()=>{const [a,b]=el.dataset.gf.split(".");p[a]=p[a]||{};p[a][b]=el.value.trim();save();if(/dob|cx_|mmg_|name|allergy|h_cm|w_kg|^c_/.test(b))setTimeout(gyRender,0);});
   gyHistBind(p);gyCritBind();
   $("#gyAddV").onclick=()=>gyVisitForm(p);
   document.querySelectorAll("[data-gyv]").forEach(b=>b.onclick=()=>gyVisitForm(p,p.visits.find(v=>v.id===b.dataset.gyv)));
@@ -3446,6 +3446,9 @@ const CR_REF={
  poi:"Panay, N., Anderson, R. A., Bennie, A., et al. (2024). Evidence-based guideline: Premature ovarian insufficiency. Human Reproduction Open, 2024(4), hoae065. https://doi.org/10.1093/hropen/hoae065",
  endo:"Becker, C. M., Bokor, A., Heikinheimo, O., et al. (2022). ESHRE guideline: Endometriosis. Human Reproduction Open, 2022(2), hoac009. https://doi.org/10.1093/hropen/hoac009",
  rpl:"ESHRE Guideline Group on RPL, Bender Atik, R., Christiansen, O. B., et al. (2023). ESHRE guideline: Recurrent pregnancy loss: An update in 2022. Human Reproduction Open, 2023(1), hoad002. https://doi.org/10.1093/hropen/hoad002",
+ bol:"Ferraretti, A. P., La Marca, A., Fauser, B. C. J. M., Tarlatzis, B., Nargund, G., Gianaroli, L., & ESHRE working group on Poor Ovarian Response Definition. (2011). ESHRE consensus on the definition of 'poor response' to ovarian stimulation for in vitro fertilization: The Bologna criteria. Human Reproduction, 26(7), 1616–1624. https://doi.org/10.1093/humrep/der092",
+ pos:"Poseidon Group, Alviggi, C., Andersen, C. Y., et al. (2016). A new more detailed stratification of low responders to ovarian stimulation: From a poor ovarian response to a low prognosis concept. Fertility and Sterility, 105(6), 1452–1453. https://doi.org/10.1016/j.fertnstert.2016.02.005",
+ prl:"Melmed, S., Casanueva, F. F., Hoffman, A. R., et al. (2011). Diagnosis and treatment of hyperprolactinemia: An Endocrine Society clinical practice guideline. Journal of Clinical Endocrinology & Metabolism, 96(2), 273–288. https://doi.org/10.1210/jc.2010-1692 · Petersenn, S., Fleseriu, M., Casanueva, F. F., et al. (2023). Diagnosis and management of prolactin-secreting pituitary adenomas: A Pituitary Society international Consensus Statement. Nature Reviews Endocrinology, 19(12), 722–740. https://doi.org/10.1038/s41574-023-00886-5",
  ui:"Guideline Group on Unexplained Infertility, Romualdi, D., Ata, B., et al. (2023). Evidence-based guideline: Unexplained infertility. Human Reproduction, 38(10), 1881–1890. https://doi.org/10.1093/humrep/dead150"};
 function crTryMonths(t){t=(t||"").toLowerCase().replace(",",".");let m=t.match(/(\d+(?:\.\d+)?)\s*(μ|m)/);if(m)return +m[1];m=t.match(/(\d+(?:\.\d+)?)\s*(έ|ε|χ|y)/);if(m)return +m[1]*12;m=t.match(/^\s*(\d+(?:\.\d+)?)\s*$/);return m?+m[1]:null;}
 function crAutoOD(r){const L=+r.cyc_len;if(r.cyc_reg&&r.cyc_reg!=="Κανονικός")return "Ναι";if(L){return (L<21||L>35)?"Ναι":"Όχι";}if(r.cyc_reg==="Κανονικός")return "Όχι";return "";}
@@ -3454,7 +3457,7 @@ function gyCritHTML(p){
   const r=p.rh=p.rh||{}, h=p.hist||{}, age=gyAge(p), men=+h.menarche||null;
   const yrsMen=age!==null&&men?age-men:null;
   const V=(k,auto)=>r[k]||auto||"";
-  const Q=(k,l,auto,opts=RH_YN)=>{const v=r[k]||"",a=!v&&auto?auto:"";return `<div class="yn"><span class="ynl">${l}${a?` <span class="autot">αυτόματα: ${a}</span>`:""}</span><span class="seg">${opts.map(o=>`<button type="button" class="${v===o?"on "+(o==="Ναι"?"y":"n"):a===o?"auto":""}" data-yn="${k}" data-v="${o}">${o}</button>`).join("")}</span>${rhNB(r,k)}${rhNI(r,k)}</div>`;};
+  const Q=(k,l,auto,opts=RH_YN)=>{const v=r[k]||"",a=!v&&auto?auto:"";return `<div class="yn"><span class="ynl">${l}${a?` <span class="autot">αυτόματα: ${a}</span>`:""}</span><span class="seg">${opts.map(o=>`<button type="button" class="${v===o?"on "+(o==="Ναι"||o==="Θετική"?"y":"n"):a===o?"auto":""}" data-yn="${k}" data-v="${o}">${o}</button>`).join("")}</span>${rhNB(r,k)}${rhNI(r,k)}</div>`;};
   const REF=k=>`<p class="small muted crref">${CR_REF[k]}</p>`;
   const out=[];
   /* ---------- PCOS ---------- */
@@ -3512,6 +3515,50 @@ function gyCritHTML(p){
    ${D("t_thr","Κληρονομική θρομβοφιλία","Όχι ρουτίνα· μόνο με επιπλέον παράγοντες κινδύνου")}
    ${D("t_sdf","Sperm DNA fragmentation","Μπορεί να εξεταστεί (επεξηγηματικά)")}
    ${D("t_ana","ANA","Μπορεί να εξεταστεί (επεξηγηματικά)")}`]);}
+  /* ---------- Ωοθηκική απόκριση: Bologna και POSEIDON ---------- */
+  {const N=(k,l,ph)=>`<label class="f">${l}<input data-gf="rh.${k}" type="number" step="any" placeholder="${ph||""}" value="${esc(r[k]||"")}"></label>`;
+   const afc=r.c_afc===undefined||r.c_afc===""?null:+r.c_afc, amh=r.c_amhv===undefined||r.c_amhv===""?null:+r.c_amhv, ooc=r.c_ooc===undefined||r.c_ooc===""?null:+r.c_ooc;
+   const ortAuto=(afc!==null&&afc<5)||(amh!==null&&amh<0.5)?"Ναι":(afc!==null&&afc>=7)||(amh!==null&&amh>=1.1)?"Όχι":"";
+   const ageA=age===null?"":age>=40?"Ναι":"";
+   const a1=V("c_b_age",ageA)==="Ναι"||r.c_b_rf==="Ναι", a2=V("c_b_prev",ooc!==null&&ooc<=3?"Ναι":"")==="Ναι", a3=V("c_b_ort",ortAuto)==="Ναι";
+   const nb=(a1?1:0)+(a2?1:0)+(a3?1:0);let vb;
+   if(r.c_b_2por==="Ναι") vb=["crit","Poor responder κατά Bologna (2 επεισόδια POR μετά από μέγιστη διέγερση)",""];
+   else if(nb>=2&&a2) vb=["crit",`Poor responder κατά Bologna (${nb}/3)`,""];
+   else if(nb>=2) vb=["warn",`«Αναμενόμενος poor responder» (${nb}/3, χωρίς προηγούμενο κύκλο διέγερσης)`,"Η διάγνωση POR απαιτεί κανονικά έναν κύκλο διέγερσης."];
+   else vb=["ok",`Δεν πληροί κριτήρια Bologna (${nb}/3)`,""];
+   const poorRes=(afc!==null&&afc<5)||(amh!==null&&amh<1.2), goodRes=(afc===null||afc>=5)&&(amh===null||amh>=1.2)&&(afc!==null||amh!==null);let vp;
+   if(age===null||(afc===null&&amh===null)) vp=["info","POSEIDON: ελλιπή στοιχεία","Χρειάζονται ηλικία και AFC ή AMH."];
+   else if(poorRes) vp=["crit",`POSEIDON ομάδα ${age<35?3:4}`,`${age<35?"<35":"≥35"} ετών με μειωμένη ωοθηκική εφεδρεία (AFC <5 και/ή AMH <1,2 ng/mL).`];
+   else if(goodRes&&ooc!==null&&ooc<=9) vp=["crit",`POSEIDON ομάδα ${age<35?1:2}${ooc<4?"a":"b"}`,`${age<35?"<35":"≥35"} ετών, επαρκής εφεδρεία, απρόσμενα ${ooc<4?"χαμηλή (<4 ωάρια)":"υποβέλτιστη (4–9 ωάρια)"} απόκριση σε προηγούμενη συμβατική διέγερση.`];
+   else if(goodRes&&ooc===null) vp=["info","POSEIDON: επαρκής εφεδρεία","Ομάδα 1 ή 2 μόνο αν υπήρξε απρόσμενα χαμηλή απόκριση (≤9 ωάρια). Συμπλήρωσε τα ωάρια προηγούμενου κύκλου αν υπάρχει."];
+   else vp=["ok","Δεν ανήκει σε ομάδα POSEIDON (κανονική απόκριση)",""];
+   out.push(["bol","Ωοθηκική απόκριση (Bologna και POSEIDON)",vb,`
+   <div class="form">${N("c_afc","AFC (σύνολο και των δύο ωοθηκών)")}${N("c_amhv","AMH (ng/mL)")}${N("c_ooc","Ωάρια στον προηγούμενο κύκλο","κενό αν δεν έγινε")}</div>
+   <p class="small muted">Bologna: χρειάζονται 2 από 3.</p>
+   ${Q("c_b_age","Ηλικία ≥40 ετών",ageA)}${Q("c_b_rf","Άλλος παράγοντας κινδύνου για POR (π.χ. χειρουργείο ωοθηκών, χημειοθεραπεία, γενετικός)")}
+   ${Q("c_b_prev","Προηγούμενη POR (≤3 ωάρια με συμβατική διέγερση)",ooc!==null&&ooc<=3?"Ναι":"")}
+   ${Q("c_b_ort","Παθολογικός δείκτης εφεδρείας (AFC <5–7 ή AMH <0,5–1,1 ng/mL)",ortAuto)}
+   ${Q("c_b_2por","Δύο επεισόδια POR μετά από μέγιστη διέγερση")}
+   ${crVerdict(vp[0],vp[1],vp[2])}
+   <p class="small muted">POSEIDON: μειωμένη εφεδρεία όταν AFC &lt;5 και/ή AMH &lt;1,2 ng/mL. Ομάδες 1–2 με επαρκή εφεδρεία και απρόσμενα χαμηλή απόκριση, 3–4 με μειωμένη εφεδρεία, κατά ηλικία &lt;35 ή ≥35.</p>
+   <p class="small muted crref">${CR_REF.pos}</p>`]);}
+  /* ---------- Υπερπρολακτιναιμία ---------- */
+  {const N=(k,l,ph)=>`<label class="f">${l}<input data-gf="rh.${k}" type="number" step="any" placeholder="${ph||""}" value="${esc(r[k]||"")}"></label>`;
+   const prl=r.c_prl===undefined||r.c_prl===""?null:+r.c_prl, uln=r.c_prlu===undefined||r.c_prlu===""?null:+r.c_prlu;
+   const high=prl!==null&&uln!==null?prl>uln:null;
+   const ex=[["c_p_hcg","Κύηση αποκλείστηκε (β-hCG αρνητική)"],["c_p_tsh","Υποθυρεοειδισμός αποκλείστηκε (TSH φυσιολογική)"],["c_p_drug","Χωρίς φάρμακα που αυξάνουν την προλακτίνη (αντιψυχωσικά, μετοκλοπραμίδη, αντικαταθλιπτικά κ.ά.)"],["c_p_ren","Νεφρική και ηπατική λειτουργία φυσιολογικές"]];
+   const sym=["c_p_oa","c_p_gal","c_p_inf"].some(k=>V(k,k==="c_p_oa"&&(r.cyc_reg==="Αμηνόρροια"||r.cyc_reg==="Ολιγομηνόρροια")?"Ναι":"")==="Ναι"), pend=ex.filter(([k])=>r[k]!=="Ναι").length+(!sym&&r.c_p_macro!=="Αρνητική"?1:0);let v;
+   if(high===null) v=["info","Ελλιπή στοιχεία","Συμπλήρωσε την τιμή προλακτίνης και το ανώτερο φυσιολογικό όριο του εργαστηρίου."];
+   else if(!high) v=["ok","Προλακτίνη εντός ορίων",""];
+   else if(r.c_p_macro==="Θετική") v=["warn","Μακροπρολακτιναιμία","Συνήθως δεν χρειάζεται θεραπεία ή απεικόνιση."];
+   else if(pend) v=["warn",`Υπερπρολακτιναιμία (${(prl/uln).toFixed(1).replace(".",",")}× το ανώτερο όριο)`,`Μία μέτρηση πάνω από το όριο, με λήψη χωρίς υπερβολικό στρες φλεβοκέντησης, αρκεί για τη διάγνωση. Αποκλεισμός δευτεροπαθών αιτιών: ${pend} εκκρεμούν.`];
+   else v=["crit",`Υπερπρολακτιναιμία χωρίς δευτεροπαθή αιτία${sym?" με συμπτώματα":""}`,"Συνιστάται MRI υπόφυσης. Σε μεγάλο αδένωμα με ήπια αύξηση προλακτίνης, έλεγχος για hook effect (αραίωση δείγματος)."];
+   out.push(["prl","Υπερπρολακτιναιμία",v,`
+   <div class="form">${N("c_prl","Προλακτίνη")}${N("c_prlu","Ανώτερο φυσιολογικό όριο εργαστηρίου","ίδια μονάδα")}</div>
+   <p class="small muted">Συμπτώματα</p>
+   ${Q("c_p_oa","Ολιγο/αμηνόρροια",r.cyc_reg==="Αμηνόρροια"||r.cyc_reg==="Ολιγομηνόρροια"?"Ναι":"")}${Q("c_p_gal","Γαλακτόρροια")}${Q("c_p_inf","Υπογονιμότητα")}
+   <p class="small muted">Αποκλεισμός δευτεροπαθών αιτιών</p>
+   ${ex.map(([k,l])=>Q(k,l)).join("")}${Q("c_p_macro","Μακροπρολακτίνη (απαραίτητη αν είναι ασυμπτωματική)","",["Αρνητική","Θετική"])}`]);}
   /* ---------- Ανεξήγητη υπογονιμότητα ---------- */
   {const mo=crTryMonths(r.try);
    const K=["c_u_ov","c_u_tub","c_u_cav","c_u_sem"], vals=K.map(k=>r[k]), abn=vals.includes("Όχι");let v;
@@ -3522,7 +3569,7 @@ function gyCritHTML(p){
    out.push(["ui","Ανεξήγητη υπογονιμότητα",v,`
    <div class="yn"><span class="ynl">Προσπάθεια ≥12 μήνες (από «Διάρκεια προσπάθειας»)</span><span class="chip">${mo===null?"συμπλήρωσε π.χ. «14 μήνες»":mo+" μήνες"}</span></div>
    ${Q("c_u_ov","Τεκμηριωμένη ωορρηξία")}${Q("c_u_tub","Βατότητα σαλπίγγων (HSG / HyCoSy / λαπαροσκόπηση)")}${Q("c_u_cav","Φυσιολογική ενδομήτρια κοιλότητα")}${Q("c_u_sem","Φυσιολογικό σπερμοδιάγραμμα (WHO)")}`]);}
-  return `<div class="card rh crcard"><h3>Διαγνωστικά κριτήρια (ESHRE)</h3>
+  return `<div class="card rh crcard"><h3>Διαγνωστικά κριτήρια</h3>
   <p class="small muted">Υπολογίζονται από το ιστορικό και τις απαντήσεις σου. Οι γκρι διακεκομμένες επιλογές είναι αυτόματες από το ιστορικό· πάτα για να τις επιβεβαιώσεις ή να τις αλλάξεις. Υποστήριξη απόφασης, όχι υποκατάστατο της κλινικής κρίσης.</p>
   <div class="crsum">${out.map(([k,t,v])=>`<a href="#" data-crgo="${k}" class="crchip ${v[0]}">${t.split(" (")[0]}: ${v[1].split(" (")[0]}</a>`).join("")}</div>
   ${out.map(([k,t,v,body])=>`<details id="cr_${k}"${rhOpen.has("cr_"+k)?" open":""}><summary>${t}</summary>${crVerdict(v[0],v[1],v[2])}${body}${REF(k)}</details>`).join("")}</div>`;
@@ -3547,7 +3594,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795959201";
+const BUILD="1795964030";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
