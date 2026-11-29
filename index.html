@@ -2483,10 +2483,18 @@ function save(){
 const TE=new TextEncoder(), TD=new TextDecoder();
 const b64=buf=>{const u=new Uint8Array(buf);let s="";for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function deriveKey(pass,salt,iter){
+async function deriveKey(pass,salt,iter,extractable=false){
   const base=await crypto.subtle.importKey("raw",TE.encode(pass),"PBKDF2",false,["deriveKey"]);
-  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+  return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:iter,hash:"SHA-256"},base,{name:"AES-GCM",length:256},extractable,["encrypt","decrypt"]);
 }
+/* Data key (DEK): wrapped by passphrase (wrapP) and recovery key (wrapR) */
+let CRAW=null;
+const importDEK=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
+async function wrapDEK(secret,raw){const salt=crypto.getRandomValues(new Uint8Array(16));const k=await deriveKey(secret,salt,KDF_ITER);const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},k,raw);return {salt:b64(salt),iter:KDF_ITER,iv:b64(iv),ct:b64(ct)};}
+async function unwrapDEK(secret,w){const k=await deriveKey(secret,unb64(w.salt),w.iter||KDF_ITER);const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(w.iv)},k,unb64(w.ct));return new Uint8Array(pt);}
+async function verifyDEK(raw,meta){try{const k=await importDEK(raw);const v=await decObj(meta.verifier,k);return v&&v.check==="ivfprot-ok"?k:null;}catch(e){return null;}}
+function normRec(c){return (c||"").toUpperCase().replace(/[^A-Z2-9]/g,"");}
+function newRecCode(){const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",b=crypto.getRandomValues(new Uint8Array(24));let s="";for(const x of b)s+=A[x%32];return s.match(/.{4}/g).join("-");}
 async function encObj(obj,key=CKEY){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,TE.encode(JSON.stringify(obj)));return {iv:b64(iv),ct:b64(ct)};}
 async function decObj(o,key=CKEY){const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(o.iv)},key,unb64(o.ct));return JSON.parse(TD.decode(pt));}
 
@@ -2497,10 +2505,11 @@ function initFirebase(){
     firebase.initializeApp(FB_CONFIG); AUTH=firebase.auth(); FS=firebase.firestore(); FB_OK=true;
     AUTH.onAuthStateChanged(onAuth);
     AUTH.getRedirectResult().catch(e=>authErr(e));
+    if(typeof finishEmailLink==="function")finishEmailLink();
   }catch(e){FB_OK=false;console.warn("Firebase",e);}
 }
 async function onAuth(u){
-  USER=u; CKEY=null; LAST={}; LASTCFG="";
+  USER=u; CKEY=null; CRAW=null; LAST={}; LASTCFG="";
   if(!u){MODE="local";loadLocal();USERMETA=null;renderAcct();afterModeChange();return;}
   MODE="cloud-wait"; DB={patients:[],preg:[],gyn:[],cfg:{...DEFCFG}}; renderAcct(); afterModeChange();
   try{const snap=await FS.collection("users").doc(u.uid).get();USERMETA=snap.exists?snap.data():null;MODE="cloud-locked";}
@@ -2559,30 +2568,63 @@ async function emailReset(x){
   const [e]=emVals(x); if(!e){authErr({code:"auth/invalid-email"});return;}
   try{AUTH.languageCode=document.documentElement.lang||"el";await AUTH.sendPasswordResetEmail(e);authOk("Στάλθηκε email επαναφοράς κωδικού στο "+e+" (κοίτα και στα ανεπιθύμητα).");}catch(err){authErr(err);}
 }
-function emailHTML(x){return `<details class="emauth" style="margin-top:8px"><summary class="small" style="cursor:pointer">Σύνδεση με email και κωδικό</summary>
+function emailHTML(x){return `<details class="emauth" style="margin-top:8px"><summary class="small" style="cursor:pointer"><b>Άλλοι τρόποι σύνδεσης (χωρίς Google)</b></summary>
  <div style="display:grid;gap:6px;margin-top:6px">
   <input type="email" id="em_${x}" placeholder="Email" autocomplete="username" style="width:100%">
   <input type="password" id="pw_${x}" placeholder="Κωδικός λογαριασμού (τουλάχιστον 8 χαρακτήρες)" autocomplete="current-password" style="width:100%" onkeydown="if(event.key==='Enter')emailIn('${x}')">
   <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn sm pri" onclick="emailIn('${x}')">Σύνδεση</button><button class="btn sm" onclick="emailUp('${x}')">Νέος λογαριασμός</button></div>
-  <a href="javascript:void 0" class="small muted" onclick="emailReset('${x}')">Ξέχασα τον κωδικό λογαριασμού</a>
+  ${typeof emailLink==="function"?`<a href="javascript:void 0" class="small" onclick="emailLink('${x}')">Στείλε μου σύνδεσμο σύνδεσης στο email (χωρίς κωδικό)</a>`:""}
+  <a href="javascript:void 0" class="small" onclick="emailReset('${x}')">Ξέχασα τον κωδικό λογαριασμού</a>
   <p class="small muted" style="margin:0">Ο κωδικός λογαριασμού είναι διαφορετικός από τον κωδικό κρυπτογράφησης των φακέλων.</p>
  </div></details>`;}
-function signOut(){CKEY=null;if(AUTH)AUTH.signOut();}
-function lockNow(){CKEY=null;DB={patients:[],preg:[],gyn:[],cfg:{...DEFCFG}};LAST={};MODE="cloud-locked";renderAcct();afterModeChange();}
+function signOut(){CKEY=null;CRAW=null;if(AUTH)AUTH.signOut();}
+function lockNow(){CKEY=null;CRAW=null;DB={patients:[],preg:[],gyn:[],cfg:{...DEFCFG}};LAST={};MODE="cloud-locked";renderAcct();afterModeChange();}
 
 async function setupPass(p1){
   const salt=crypto.getRandomValues(new Uint8Array(16));
-  const key=await deriveKey(p1,salt,KDF_ITER);
+  const key=await deriveKey(p1,salt,KDF_ITER,true);
+  CRAW=new Uint8Array(await crypto.subtle.exportKey("raw",key));
   const verifier=await encObj({check:"ivfprot-ok"},key);
   const cfgEnc=await encObj({...DEFCFG},key);
   const meta={salt:b64(salt),iter:KDF_ITER,kdf:"PBKDF2-SHA256",cipher:"AES-GCM-256",verifier,cfgEnc,created:firebase.firestore.FieldValue.serverTimestamp()};
   await FS.collection("users").doc(USER.uid).set(meta);
   USERMETA=meta; CKEY=key; await loadCloud();
+  if(typeof dlgRecovery==="function")setTimeout(()=>dlgRecovery(true),300);
 }
 async function unlock(pass){
-  const key=await deriveKey(pass,unb64(USERMETA.salt),USERMETA.iter||KDF_ITER);
-  try{const v=await decObj(USERMETA.verifier,key);if(v.check!=="ivfprot-ok")throw 0;}catch(e){return false;}
-  CKEY=key; await loadCloud(); return true;
+  let raw=null;
+  if(USERMETA.wrapP){try{raw=await unwrapDEK(pass,USERMETA.wrapP);}catch(e){raw=null;}}
+  else if(USERMETA.salt){const k=await deriveKey(pass,unb64(USERMETA.salt),USERMETA.iter||KDF_ITER,true);raw=new Uint8Array(await crypto.subtle.exportKey("raw",k));}
+  if(!raw) return false;
+  const key=await verifyDEK(raw,USERMETA); if(!key) return false;
+  CKEY=key; CRAW=raw; await loadCloud(); return true;
+}
+/* Change passphrase (while unlocked) */
+async function changePass(np){
+  if(!CRAW) throw new Error("locked");
+  const w=await wrapDEK(np,CRAW);
+  const chk=await unwrapDEK(np,w); if(!(await verifyDEK(chk,USERMETA))) throw new Error("verify");
+  const upd={wrapP:w,v:2,salt:firebase.firestore.FieldValue.delete()};
+  await FS.collection("users").doc(USER.uid).update(upd);
+  USERMETA={...USERMETA,wrapP:w,v:2}; delete USERMETA.salt;
+}
+/* Recovery key, shown once */
+async function makeRecovery(){
+  if(!CRAW||MODE!=="cloud") throw new Error("locked");
+  const code=newRecCode(); const w=await wrapDEK(normRec(code),CRAW);
+  const chk=await unwrapDEK(normRec(code),w); if(!(await verifyDEK(chk,USERMETA))) throw new Error("verify");
+  const when=new Date().toISOString().slice(0,10);
+  await FS.collection("users").doc(USER.uid).update({wrapR:w,recDate:when});
+  USERMETA={...USERMETA,wrapR:w,recDate:when}; return code;
+}
+/* Forgot passphrase: recover with recovery key */
+async function recoverWith(code,np){
+  if(!USERMETA||!USERMETA.wrapR) return false;
+  let raw; try{raw=await unwrapDEK(normRec(code),USERMETA.wrapR);}catch(e){return false;}
+  const key=await verifyDEK(raw,USERMETA); if(!key) return false;
+  CKEY=key; CRAW=raw;
+  await changePass(np);
+  await loadCloud(); return true;
 }
 async function loadCloud(){
   SYNC="Φόρτωση…"; const pats=[], preg=[], gyn=[]; LAST={};
@@ -2614,7 +2656,7 @@ function renderAcct(){
   if(!USER){el.innerHTML=`<div class="navgrp">Λογαριασμός</div><div style="padding:0 8px">${gisHTML("gisAcct")}${emailHTML("a")}<p class="small muted" style="margin:6px 0 0">Χωρίς σύνδεση, η καρτέλα αποθηκεύεται μόνο σε αυτή τη συσκευή.</p><p class="small" id="acctMsg" style="color:var(--crit);margin:4px 0 0"></p></div>`;gisMount();return;}
   el.innerHTML=`<div class="navgrp">Λογαριασμός</div><div style="padding:0 8px"><div class="small"><b>${esc(USER.displayName||"")}</b><br><span class="muted">${esc(USER.email||"")}</span></div>
    <div class="small" style="margin:4px 0">${MODE==="cloud"?'<span class="chip ok">Ξεκλείδωτο</span>':'<span class="chip warn">Κλειδωμένο</span>'}</div>
-   <div class="row">${MODE==="cloud"?'<button class="btn sm" id="btnLock">Κλείδωμα</button>':""}<button class="btn sm" id="btnOut">Αποσύνδεση</button></div><p class="small muted" style="margin:6px 0 0">Αυτόματο κλείδωμα μετά από 15 λεπτά αδράνειας.</p><p class="small" id="acctMsg" style="color:var(--crit);margin:4px 0 0"></p></div>`;
+   <div class="row">${MODE==="cloud"?'<button class="btn sm" id="btnLock">Κλείδωμα</button>':""}<button class="btn sm" id="btnOut">Αποσύνδεση</button></div>${MODE==="cloud"&&typeof acctSecHTML==="function"?acctSecHTML():""}<p class="small muted" style="margin:6px 0 0">Αυτόματο κλείδωμα μετά από 15 λεπτά αδράνειας.</p><p class="small" id="acctMsg" style="color:var(--crit);margin:4px 0 0"></p></div>`;
   $("#btnOut").onclick=signOut; const l=$("#btnLock"); if(l) l.onclick=lockNow;
 }
 function afterModeChange(){const h=(location.hash||"").slice(1);if(h==="tracker")refreshTracker();else if(h.startsWith("k-")&&typeof pgRender==="function")pgRender();else if(h.startsWith("gy-")&&typeof gyRender==="function")gyRender();}
@@ -2808,7 +2850,7 @@ function newPatientDlg(){
 function setupHTML(){
   return `<div class="card" style="max-width:560px"><h3>Δημιουργία συνθηματικού κρυπτογράφησης</h3>
   <p class="small">Οι φάκελοι των ασθενών σου κρυπτογραφούνται με αυτό το συνθηματικό πριν φύγουν από τη συσκευή. Δεν αποθηκεύεται πουθενά.</p>
-  <div class="callout crit"><p class="small"><b>Αν το ξεχάσεις, τα δεδομένα δεν ανακτώνται με κανέναν τρόπο.</b> Φύλαξέ το σε διαχειριστή κωδικών.</p></div>
+  <div class="callout crit"><p class="small"><b>Αν το ξεχάσεις, τα δεδομένα ανακτώνται μόνο με το κλειδί ανάκτησης</b>, που θα σου προταθεί αμέσως μετά. Φύλαξε και τα δύο σε διαχειριστή κωδικών.</p></div>
   <div class="form" style="grid-template-columns:1fr"><label class="f" for="pw1">Συνθηματικό (τουλάχιστον 10 χαρακτήρες)<input id="pw1" type="password" autocomplete="new-password"></label>
   <label class="f" for="pw2">Επανάληψη<input id="pw2" type="password" autocomplete="new-password"></label></div>
   <p class="small" id="pwMsg" style="color:var(--crit)"></p><button class="btn pri" id="pwGo">Δημιουργία και ξεκλείδωμα</button></div>`;
@@ -2816,7 +2858,7 @@ function setupHTML(){
 function unlockHTML(){
   return `<div class="card" style="max-width:520px"><h3>Ξεκλείδωμα φακέλων</h3><p class="small">Συνδεδεμένος ως <b>${esc(USER.email||"")}</b>. Γράψε το συνθηματικό κρυπτογράφησης.</p>
   <label class="f" for="pwU">Συνθηματικό<input id="pwU" type="password" autocomplete="current-password"></label>
-  <p class="small" id="pwMsg" style="color:var(--crit)"></p><button class="btn pri" id="pwGo">Ξεκλείδωμα</button>${SYNC.startsWith("Σφάλμα")?`<p class="small" style="color:var(--crit)">${esc(SYNC)}</p>`:""}</div>`;
+  <p class="small" id="pwMsg" style="color:var(--crit)"></p><div class="row" style="align-items:center;gap:14px;flex-wrap:wrap"><button class="btn pri" id="pwGo">Ξεκλείδωμα</button><a href="javascript:void 0" class="small" onclick="dlgForgot()">Ξέχασα το συνθηματικό</a></div>${SYNC.startsWith("Σφάλμα")?`<p class="small" style="color:var(--crit)">${esc(SYNC)}</p>`:""}</div>`;
 }
 function ptPane(p){
   const c=p.cycles.find(x=>x.id===CURC)||p.cycles[p.cycles.length-1]; if(c) CURC=c.id;
@@ -3664,6 +3706,52 @@ function bindCalc(){
   document.querySelectorAll("[data-cgo]").forEach(a=>a.onclick=e=>{e.preventDefault();$("#c_"+a.dataset.cgo).scrollIntoView({behavior:"smooth",block:"start"});});
   all();
 }
+/* ===== Account security: passphrase change, recovery key, email-link sign-in (Greek builds only) ===== */
+async function emailLink(x){
+  if(!FB_OK){authErr({code:"fb-off"});return;}
+  const [e]=emVals(x); if(!e){authErr({code:"auth/invalid-email"});return;}
+  try{AUTH.languageCode=document.documentElement.lang||"el";await AUTH.sendSignInLinkToEmail(e,{url:location.origin+location.pathname,handleCodeInApp:true});try{localStorage.setItem("emailForSignIn",e);}catch(_){}authOk("Στάλθηκε σύνδεσμος σύνδεσης στο "+e+". Άνοιξέ τον από αυτή τη συσκευή (κοίτα και στα ανεπιθύμητα).");}catch(err){authErr(err);}
+}
+async function finishEmailLink(){
+  try{
+    if(!AUTH||!AUTH.isSignInWithEmailLink(location.href)) return;
+    let e=""; try{e=localStorage.getItem("emailForSignIn")||"";}catch(_){}
+    const done=async em=>{try{await AUTH.signInWithEmailLink(em,location.href);try{localStorage.removeItem("emailForSignIn");}catch(_){}history.replaceState(null,"",location.pathname+"#tracker");closeDlg&&closeDlg();}catch(err){authErr(err);const m=$("#elMsg");if(m)m.textContent="Ο σύνδεσμος έληξε ή χρησιμοποιήθηκε ήδη. Ζήτησε νέο.";}};
+    if(e){await done(e);return;}
+    openDlg(`<h3 style="margin-top:0">Ολοκλήρωση σύνδεσης</h3><p class="small">Γράψε το email στο οποίο ήρθε ο σύνδεσμος.</p><input type="email" id="elEm" style="width:100%" autocomplete="username"><p class="small" id="elMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn pri" id="elGo">Σύνδεση</button></div>`);
+    $("#elGo").onclick=()=>{const v=$("#elEm").value.trim();if(v)done(v);};
+  }catch(e){console.warn(e);}
+}
+
+async function acctPassReset(){try{AUTH.languageCode="el";await AUTH.sendPasswordResetEmail(USER.email);authOk("Στάλθηκε email για αλλαγή κωδικού λογαριασμού στο "+USER.email+".");}catch(e){authErr(e);}}
+function dlgChangePass(){
+  openDlg(`<h3 style="margin-top:0">Αλλαγή συνθηματικού φακέλων</h3><p class="small">Οι φάκελοι παραμένουν ως έχουν. Μετά την αλλαγή, το παλιό συνθηματικό δεν θα ξεκλειδώνει πια. Το κλειδί ανάκτησης, αν υπάρχει, συνεχίζει να ισχύει.</p>
+  <div class="form" style="grid-template-columns:1fr"><label class="f">Νέο συνθηματικό (τουλάχιστον 10 χαρακτήρες)<input type="password" id="cp1" autocomplete="new-password"></label><label class="f">Επανάληψη<input type="password" id="cp2" autocomplete="new-password"></label></div>
+  <p class="small" id="cpMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="cpGo">Αλλαγή</button></div>`);
+  $("#cpGo").onclick=async()=>{const a=$("#cp1").value,b=$("#cp2").value,m=$("#cpMsg");if(a.length<10){m.textContent="Χρειάζονται τουλάχιστον 10 χαρακτήρες.";return;}if(a!==b){m.textContent="Τα δύο συνθηματικά δεν ταιριάζουν.";return;}
+    $("#cpGo").disabled=true;m.style.color="var(--ink-2)";m.textContent="Αλλαγή…";try{await changePass(a);m.style.color="var(--ok)";m.textContent="Το συνθηματικό άλλαξε. Από εδώ και πέρα ξεκλειδώνεις με το νέο.";$("#cpGo").outerHTML=`<button class="btn pri" onclick="closeDlg()">OK</button>`;renderAcct();}catch(e){m.style.color="var(--crit)";m.textContent="Η αλλαγή απέτυχε, το παλιό συνθηματικό ισχύει ακόμη ("+(e.code||e.message)+").";$("#cpGo").disabled=false;}};
+}
+function dlgRecovery(first){
+  openDlg(`<h3 style="margin-top:0">Κλειδί ανάκτησης</h3><p class="small">${first?"Οι φάκελοί σου είναι έτοιμοι. ":""}Με το κλειδί ανάκτησης μπορείς να ορίσεις νέο συνθηματικό αν ξεχάσεις το τωρινό. Εμφανίζεται <b>μόνο μία φορά</b>: φύλαξέ το σε διαχειριστή κωδικών ή τύπωσέ το και κράτα το σε ασφαλές μέρος.${USERMETA&&USERMETA.wrapR?" Το νέο κλειδί ακυρώνει το παλιό.":""}</p>
+  <p class="small" id="rcMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">${first?"Αργότερα":"Ακύρωση"}</button><button class="btn pri" id="rcGo">Δημιουργία κλειδιού</button></div>`);
+  $("#rcGo").onclick=async()=>{const m=$("#rcMsg");$("#rcGo").disabled=true;m.style.color="var(--ink-2)";m.textContent="Δημιουργία…";
+    try{const code=await makeRecovery();$("#dlgBox").innerHTML=`<h3 style="margin-top:0">Το κλειδί ανάκτησής σου</h3><p class="mono" style="font-size:20px;letter-spacing:1px;background:var(--tint);padding:12px;border-radius:8px;text-align:center;user-select:all">${code}</p>
+      <p class="small">Γράψ' το ή αντέγραψέ το τώρα. Δεν θα ξαναεμφανιστεί και δεν το έχουμε πουθενά αλλού.</p><div class="row" style="justify-content:flex-end"><button class="btn" id="rcCopy">Αντιγραφή</button><button class="btn pri" onclick="closeDlg()">Το φύλαξα</button></div>`;
+      $("#rcCopy").onclick=()=>{try{navigator.clipboard.writeText(code);$("#rcCopy").textContent="Αντιγράφηκε";}catch(e){}};renderAcct();}
+    catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#rcGo").disabled=false;}};
+}
+function dlgForgot(){
+  if(!(USERMETA&&USERMETA.wrapR)){openDlg(`<h3 style="margin-top:0">Ξέχασα το συνθηματικό</h3><p>Δεν έχει δημιουργηθεί κλειδί ανάκτησης για αυτόν τον λογαριασμό.</p><p class="small">Οι φάκελοι είναι κρυπτογραφημένοι με το συνθηματικό σου και κανείς (ούτε εμείς ούτε η Google) δεν μπορεί να τους ανοίξει χωρίς αυτό. Δοκίμασε παραλλαγές που ίσως χρησιμοποίησες ή κοίτα στον διαχειριστή κωδικών σου.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" onclick="closeDlg()">OK</button></div>`);return;}
+  openDlg(`<h3 style="margin-top:0">Ξέχασα το συνθηματικό</h3><p class="small">Γράψε το κλειδί ανάκτησης και όρισε νέο συνθηματικό.</p>
+  <div class="form" style="grid-template-columns:1fr"><label class="f">Κλειδί ανάκτησης<input id="rvC" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="font-family:var(--f-mono)"></label><label class="f">Νέο συνθηματικό (τουλάχιστον 10 χαρακτήρες)<input type="password" id="rv1" autocomplete="new-password"></label><label class="f">Επανάληψη<input type="password" id="rv2" autocomplete="new-password"></label></div>
+  <p class="small" id="rvMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="rvGo">Ανάκτηση</button></div>`);
+  $("#rvGo").onclick=async()=>{const c=$("#rvC").value,a=$("#rv1").value,b=$("#rv2").value,m=$("#rvMsg");if(normRec(c).length<24){m.textContent="Το κλειδί ανάκτησης έχει 24 χαρακτήρες.";return;}if(a.length<10){m.textContent="Χρειάζονται τουλάχιστον 10 χαρακτήρες.";return;}if(a!==b){m.textContent="Τα δύο συνθηματικά δεν ταιριάζουν.";return;}
+    $("#rvGo").disabled=true;m.style.color="var(--ink-2)";m.textContent="Έλεγχος…";
+    try{const ok=await recoverWith(c,a);if(!ok){m.style.color="var(--crit)";m.textContent="Λάθος κλειδί ανάκτησης.";$("#rvGo").disabled=false;return;}closeDlg();}
+    catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#rvGo").disabled=false;}};
+}
+
+function acctSecHTML(){return `<div style="margin-top:8px;display:grid;gap:3px"><a href="javascript:void 0" class="small" onclick="dlgChangePass()">Αλλαγή συνθηματικού φακέλων</a><a href="javascript:void 0" class="small" onclick="dlgRecovery()">${USERMETA&&USERMETA.wrapR?"Νέο κλειδί ανάκτησης":"Δημιουργία κλειδιού ανάκτησης"}</a>${USERMETA&&USERMETA.wrapR?"":`<span class="small" style="color:var(--crit)">Δεν έχεις κλειδί ανάκτησης: αν ξεχάσεις το συνθηματικό, οι φάκελοι χάνονται.</span>`}${USER.providerData.some(p=>p.providerId==="password")?`<a href="javascript:void 0" class="small" onclick="acctPassReset()">Αλλαγή κωδικού λογαριασμού</a>`:""}</div>`;}
 /* ================= ΕΚΚΙΝΗΣΗ ================= */
 loadLocal();
 if(APP==="patients"){renderAcct();initFirebase();}
@@ -3680,7 +3768,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795964999";
+const BUILD="1795966613";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
