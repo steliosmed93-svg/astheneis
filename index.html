@@ -137,6 +137,10 @@ main{min-width:0}
 .secn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 8px}
 .rhpg td{vertical-align:middle}.rhpg select{max-width:200px}
 @media print{.rh details{display:block}.seg button:not(.on){display:none}.seg{border:0}.seg button.on{background:none!important;color:var(--ink)!important;font-weight:600}.rhpg button,#pgAdd,.nb{display:none}.secn .muted{display:none}}
+.crv{border-left:4px solid var(--line);background:var(--tint);padding:8px 12px;border-radius:6px;margin:4px 0 10px}.crv b{display:block}.crv.crit{border-color:var(--accent);background:var(--accent-soft)}.crv.warn{border-color:var(--warn);background:var(--warn-soft)}.crv.ok{border-color:var(--ok);background:var(--ok-soft)}.crv.info{border-color:var(--teal);background:var(--teal-soft)}
+.crsum{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.crchip{font-size:12.5px;padding:4px 10px;border-radius:999px;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--card)}.crchip.crit{background:var(--accent-soft);border-color:var(--accent)}.crchip.warn{background:var(--warn-soft);border-color:var(--warn)}.crchip.ok{background:var(--ok-soft)}.crchip.info{background:var(--teal-soft)}
+.autot{font-size:11.5px;color:var(--ink-3);font-style:italic}.seg button.auto{outline:1.5px dashed var(--ink-3);outline-offset:-3px;color:var(--ink)}
+.crref{margin-top:8px;font-size:12px}
 .alert{display:flex;gap:10px;padding:10px 12px;border-radius:6px;margin-bottom:8px;border:1px solid var(--line);background:var(--card)}
 .alert .dot{flex:0 0 8px;border-radius:4px}
 .alert.crit .dot{background:var(--crit)} .alert.warn .dot{background:var(--warn)} .alert.ok .dot{background:var(--ok)} .alert.info .dot{background:var(--teal)}
@@ -3328,6 +3332,7 @@ function pageGyn(id){
    ${F("info.name","Ονοματεπώνυμο ή κωδικός",i.name)}${F("info.dob","Ημερομηνία γέννησης",i.dob,"date")}${F("info.amka","ΑΜΚΑ",i.amka)}${F("info.phone","Τηλέφωνο",i.phone,"tel")}
    ${T("info.notes","Σημειώσεις",i.notes)}</div></div>
   ${gyHistHTML(p)}
+  ${gyCritHTML(p)}
   <div class="card"><h3>Προληπτικός έλεγχος</h3><div class="form">
    ${F("scr.cx_d","Τελευταίος τραχηλικός έλεγχος",s.cx_d,"date")}
    <label class="f">Είδος<select data-gf="scr.cx_t">${GYN_CX.map(o=>`<option${(s.cx_t||"")===o?" selected":""}>${o}</option>`).join("")}</select></label>
@@ -3351,7 +3356,7 @@ function gyRender(){const id=(location.hash||"").slice(4),y=window.scrollY;$("#v
 function gyBind(id){
   const p=gyById(id);if(!p)return;
   document.querySelectorAll("[data-gf]").forEach(el=>el.onchange=()=>{const [a,b]=el.dataset.gf.split(".");p[a]=p[a]||{};p[a][b]=el.value.trim();save();if(/dob|cx_|mmg_|name|allergy|h_cm|w_kg/.test(b))setTimeout(gyRender,0);});
-  gyHistBind(p);
+  gyHistBind(p);gyCritBind();
   $("#gyAddV").onclick=()=>gyVisitForm(p);
   document.querySelectorAll("[data-gyv]").forEach(b=>b.onclick=()=>gyVisitForm(p,p.visits.find(v=>v.id===b.dataset.gyv)));
   $("#gyPrint").onclick=()=>window.print();
@@ -3435,6 +3440,97 @@ function gyHistBind(p){
   document.querySelectorAll("[data-pgdel]").forEach(b=>b.onclick=()=>{r.preg=(r.preg||[]).filter((_,i)=>i!==+b.dataset.pgdel);save();gyRender();});
   const a=$("#pgAdd");if(a)a.onclick=()=>{r.preg=r.preg&&r.preg.length?r.preg:[{}];r.preg.push({});save();gyRender();};
 }
+/* ===== Διαγνωστικά κριτήρια (ESHRE / Διεθνής οδηγία PCOS) από το ιστορικό ===== */
+const CR_REF={
+ pcos:"Teede, H. J., Tay, C. T., Laven, J. J. E., et al. (2023). Recommendations from the 2023 International Evidence-based Guideline for the Assessment and Management of Polycystic Ovary Syndrome. Human Reproduction, 38(9), 1655–1679. https://doi.org/10.1093/humrep/dead156",
+ poi:"Panay, N., Anderson, R. A., Bennie, A., et al. (2024). Evidence-based guideline: Premature ovarian insufficiency. Human Reproduction Open, 2024(4), hoae065. https://doi.org/10.1093/hropen/hoae065",
+ endo:"Becker, C. M., Bokor, A., Heikinheimo, O., et al. (2022). ESHRE guideline: Endometriosis. Human Reproduction Open, 2022(2), hoac009. https://doi.org/10.1093/hropen/hoac009",
+ rpl:"ESHRE Guideline Group on RPL, Bender Atik, R., Christiansen, O. B., et al. (2023). ESHRE guideline: Recurrent pregnancy loss: An update in 2022. Human Reproduction Open, 2023(1), hoad002. https://doi.org/10.1093/hropen/hoad002",
+ ui:"Guideline Group on Unexplained Infertility, Romualdi, D., Ata, B., et al. (2023). Evidence-based guideline: Unexplained infertility. Human Reproduction, 38(10), 1881–1890. https://doi.org/10.1093/humrep/dead150"};
+function crTryMonths(t){t=(t||"").toLowerCase().replace(",",".");let m=t.match(/(\d+(?:\.\d+)?)\s*(μ|m)/);if(m)return +m[1];m=t.match(/(\d+(?:\.\d+)?)\s*(έ|ε|χ|y)/);if(m)return +m[1]*12;m=t.match(/^\s*(\d+(?:\.\d+)?)\s*$/);return m?+m[1]:null;}
+function crAutoOD(r){const L=+r.cyc_len;if(r.cyc_reg&&r.cyc_reg!=="Κανονικός")return "Ναι";if(L){return (L<21||L>35)?"Ναι":"Όχι";}if(r.cyc_reg==="Κανονικός")return "Όχι";return "";}
+function crVerdict(k,t,d){return `<div class="crv ${k}"><b>${t}</b>${d?`<span class="small">${d}</span>`:""}</div>`;}
+function gyCritHTML(p){
+  const r=p.rh=p.rh||{}, h=p.hist||{}, age=gyAge(p), men=+h.menarche||null;
+  const yrsMen=age!==null&&men?age-men:null;
+  const V=(k,auto)=>r[k]||auto||"";
+  const Q=(k,l,auto,opts=RH_YN)=>{const v=r[k]||"",a=!v&&auto?auto:"";return `<div class="yn"><span class="ynl">${l}${a?` <span class="autot">αυτόματα: ${a}</span>`:""}</span><span class="seg">${opts.map(o=>`<button type="button" class="${v===o?"on "+(o==="Ναι"?"y":"n"):a===o?"auto":""}" data-yn="${k}" data-v="${o}">${o}</button>`).join("")}</span>${rhNB(r,k)}${rhNI(r,k)}</div>`;};
+  const REF=k=>`<p class="small muted crref">${CR_REF[k]}</p>`;
+  const out=[];
+  /* ---------- PCOS ---------- */
+  {const adol=yrsMen!==null&&yrsMen<8;
+   const od=V("c_od",crAutoOD(r)), hc=V("c_hac"), hb=V("c_hab"), pc=V("c_pcom"), am=V("c_amh"), ex=V("c_pex");
+   const HA=hc==="Ναι"||hb==="Ναι", HAno=hc==="Όχι"&&hb==="Όχι", OD=od==="Ναι", PO=!adol&&(pc==="Ναι"||am==="Ναι"), POno=pc==="Όχι"&&(am==="Όχι"||!am);
+   const n=(OD?1:0)+(HA?1:0)+(PO?1:0); let v;
+   if(adol){v=OD&&HA?["crit","Πληροί κριτήρια PCOS (έφηβη: υπερανδρογονισμός και ωοθηκική δυσλειτουργία)",ex==="Ναι"?"":"Αποκλεισμός άλλων αιτιών (TSH, προλακτίνη, 17-OH προγεστερόνη κ.ά.) πριν τη διάγνωση."]:(OD||HA)?["warn","«Σε αυξημένο κίνδυνο» για PCOS","Σε έφηβες (<8 έτη από την εμμηναρχή) δεν χρησιμοποιούνται υπερηχογράφημα και AMH. Επανεκτίμηση αργότερα."]:["ok","Δεν πληροί κριτήρια PCOS",""];}
+   else if(n>=2){const ph=HA&&OD&&PO?"A":HA&&OD?"B":HA&&PO?"C":"D";v=["crit",`Πληροί κριτήρια PCOS (${n}/3) · φαινότυπος ${ph}`,(HA&&OD&&!pc&&!am?"Με υπερανδρογονισμό και ωοθηκική δυσλειτουργία δεν χρειάζεται υπερηχογράφημα ή AMH. ":"")+(ex==="Ναι"?"Άλλες αιτίες έχουν αποκλειστεί.":"Απαιτείται αποκλεισμός άλλων αιτιών (TSH, προλακτίνη, 17-OH προγεστερόνη, κατά περίπτωση).")];}
+   else if((od===""||(!HA&&!HAno)||(!PO&&!POno))) v=["info",`Ελλιπή στοιχεία (${n}/3 κριτήρια μέχρι τώρα)`,"Συμπλήρωσε τα κριτήρια που λείπουν."];
+   else v=["ok","Δεν πληροί κριτήρια PCOS",`${n}/3 κριτήρια.`];
+   out.push(["pcos","Σύνδρομο πολυκυστικών ωοθηκών (PCOS)",v,`
+   ${Q("c_od","Ωοθηκική δυσλειτουργία (κύκλοι <21 ή >35 ημέρες, <8 κύκλοι/έτος, ή >90 ημέρες)",crAutoOD(r))}
+   ${Q("c_hac","Κλινικός υπερανδρογονισμός (δασυτριχισμός mFG ≥4–6, ακμή, αλωπεκία)")}
+   ${Q("c_hab","Βιοχημικός υπερανδρογονισμός (αυξημένη ολική/ελεύθερη τεστοστερόνη ή FAI)")}
+   ${adol?`<p class="small muted">Έφηβη (${yrsMen} έτη από την εμμηναρχή): υπερηχογράφημα και AMH δεν χρησιμοποιούνται για τη διάγνωση.</p>`:`
+   ${Q("c_pcom","Πολυκυστική μορφολογία (≥20 ωοθυλάκια ανά ωοθήκη ή όγκος ≥10 mL, διακολπικά)")}
+   ${Q("c_amh","Αυξημένη AMH (εναλλακτικά του υπερηχογραφήματος, μόνο ενήλικες)")}`}
+   ${Q("c_pex","Έχουν αποκλειστεί άλλες αιτίες (θυρεοειδής, υπερπρολακτιναιμία, ΣΣΥΕ, όγκοι)")}`]);}
+  /* ---------- POI ---------- */
+  {const lt40=age===null?"":age<40?"Ναι":"Όχι", o4=V("c_poi_am"), fsh=V("c_poi_fsh");let v;
+   if(lt40==="Όχι") v=["ok","Ηλικία ≥40: δεν αφορά POI",""];
+   else if(o4==="Ναι"&&fsh==="Ναι") v=["crit","Πληροί κριτήρια POI","Μία τιμή FSH >25 IU/L αρκεί (ESHRE 2024). Επανάληψη FSH ή AMH μόνο αν υπάρχει διαγνωστική αβεβαιότητα."];
+   else if(o4==="Όχι"||fsh==="Όχι") v=["ok","Δεν πληροί κριτήρια POI",""];
+   else v=["info","Ελλιπή στοιχεία",""];
+   out.push(["poi","Πρόωρη ωοθηκική ανεπάρκεια (POI)",v,`
+   <div class="yn"><span class="ynl">Ηλικία &lt;40 ετών</span><span class="chip">${age===null?"συμπλήρωσε ημ. γέννησης":lt40}</span></div>
+   ${Q("c_poi_am","Ολιγο/αμηνόρροια για τουλάχιστον 4 μήνες",r.cyc_reg==="Αμηνόρροια"||r.cyc_reg==="Ολιγομηνόρροια"?"Ναι":"")}
+   ${Q("c_poi_fsh","FSH >25 IU/L (έστω μία μέτρηση)")}`]);}
+  /* ---------- Ενδομητρίωση ---------- */
+  {const S=["c_e_dys","c_e_dysp","c_e_dysch","c_e_dysu","c_e_cpp","c_e_cyc","c_e_inf"].filter(k=>r[k]==="Ναι").length;
+   const ex=r.c_e_ex==="Ναι", im=r.c_e_img==="Ναι", lap=r.c_e_lap==="Ναι";let v;
+   if(lap) v=["crit","Επιβεβαιωμένη ενδομητρίωση (λαπαροσκόπηση / ιστολογική)",""];
+   else if(im) v=["crit","Διάγνωση ενδομητρίωσης με απεικόνιση","Ενδομητρίωμα ή εν τω βάθει ενδομητρίωση σε υπερηχογράφημα/MRI. Η λαπαροσκόπηση δεν απαιτείται για τη διάγνωση."];
+   else if(S||ex||(V("endo")==="Ναι")) v=["warn",`Κλινική υποψία ενδομητρίωσης (${S} συμπτώματα${ex?", θετική κλινική εξέταση":""})`,"Συνιστάται απεικόνιση (υπερηχογράφημα ή MRI). Αρνητική απεικόνιση δεν αποκλείει τη νόσο. Μπορεί να ξεκινήσει εμπειρική ορμονική αγωγή."];
+   else v=["ok","Χωρίς ενδείξεις μέχρι τώρα",""];
+   out.push(["endo","Ενδομητρίωση",v,`
+   <p class="small muted">Συμπτώματα</p>
+   ${Q("c_e_dys","Δυσμηνόρροια")}${Q("c_e_dysp","Εν τω βάθει δυσπαρευνία")}${Q("c_e_dysch","Δυσχεσία (κυκλική)")}${Q("c_e_dysu","Δυσουρία / κυκλική αιματουρία")}
+   ${Q("c_e_cpp","Χρόνιο πυελικό άλγος")}${Q("c_e_cyc","Κυκλικά εξωπυελικά (ώμος, ουλή, αιμόπτυση, πνευμοθώρακας)")}${Q("c_e_inf","Υπογονιμότητα")}
+   <p class="small muted">Εξέταση και απεικόνιση</p>
+   ${Q("c_e_ex","Κλινική εξέταση: οζίδια, ευαισθησία, καθηλωμένη μήτρα")}
+   ${Q("c_e_img","Υπερηχογράφημα/MRI: ενδομητρίωμα ή εν τω βάθει ενδομητρίωση")}
+   ${Q("c_e_lap","Λαπαροσκόπηση / ιστολογική επιβεβαίωση")}`]);}
+  /* ---------- RPL ---------- */
+  {const st=rhStats(p);const D=(k,l,rec)=>`<div class="yn"><span class="ynl">${l}</span><span class="chip ${rec==="Συνιστάται"?"acc":""}">${rec}</span><span class="chip">${r[k]?esc(r[k]):"δεν έχει γίνει/καταγραφεί"}</span></div>`;
+   const v=st.loss>=2?["crit",st.type,`${st.loss} απώλειες. Ακολουθεί ο έλεγχος κατά ESHRE 2022.`]:["ok",st.type,"Συμπλήρωσε τις κυήσεις στο «Ιστορικό κυήσεων»."];
+   out.push(["rpl","Καθ' έξιν αποβολές (RPL)",v,`
+   <p class="small muted">Υπολογίζεται αυτόματα από το «Ιστορικό κυήσεων». Ορισμός: απώλεια ≥2 κυήσεων. Εξωμήτριος και μύλη κύηση δεν προσμετρώνται.</p>
+   ${D("t_apl","Αντιφωσφολιπιδικά (LA, aCL IgG/IgM, anti-β2GPI IgG/IgM)","Συνιστάται")}
+   ${D("t_thy","TSH και anti-TPO","Συνιστάται")}
+   ${D("t_3d","Αξιολόγηση μήτρας (3D υπερηχογράφημα)","Συνιστάται")}
+   ${D("t_poc","Γενετική ανάλυση ιστού κύησης","Συνιστάται (επεξηγηματικά)")}
+   ${D("t_kar","Γονικός καρυότυπος","Όχι ρουτίνα· μετά από εξατομικευμένη εκτίμηση κινδύνου")}
+   ${D("t_thr","Κληρονομική θρομβοφιλία","Όχι ρουτίνα· μόνο με επιπλέον παράγοντες κινδύνου")}
+   ${D("t_sdf","Sperm DNA fragmentation","Μπορεί να εξεταστεί (επεξηγηματικά)")}
+   ${D("t_ana","ANA","Μπορεί να εξεταστεί (επεξηγηματικά)")}`]);}
+  /* ---------- Ανεξήγητη υπογονιμότητα ---------- */
+  {const mo=crTryMonths(r.try);
+   const K=["c_u_ov","c_u_tub","c_u_cav","c_u_sem"], vals=K.map(k=>r[k]), abn=vals.includes("Όχι");let v;
+   if(mo!==null&&mo<12) v=["ok",`Διάρκεια προσπάθειας ${mo} μήνες: δεν πληροί ακόμη τον ορισμό υπογονιμότητας (12 μήνες)`,""];
+   else if(abn) v=["warn","Υπάρχει εύρημα: δεν είναι ανεξήγητη υπογονιμότητα","Αντιμετώπιση ανάλογα με την αιτία."];
+   else if(mo!==null&&vals.every(x=>x==="Ναι")) v=["crit","Πληροί κριτήρια ανεξήγητης υπογονιμότητας","Φυσιολογικός βασικός έλεγχος σε ζευγάρι με ≥12 μήνες προσπάθειας."];
+   else v=["info","Ελλιπή στοιχεία",""];
+   out.push(["ui","Ανεξήγητη υπογονιμότητα",v,`
+   <div class="yn"><span class="ynl">Προσπάθεια ≥12 μήνες (από «Διάρκεια προσπάθειας»)</span><span class="chip">${mo===null?"συμπλήρωσε π.χ. «14 μήνες»":mo+" μήνες"}</span></div>
+   ${Q("c_u_ov","Τεκμηριωμένη ωορρηξία")}${Q("c_u_tub","Βατότητα σαλπίγγων (HSG / HyCoSy / λαπαροσκόπηση)")}${Q("c_u_cav","Φυσιολογική ενδομήτρια κοιλότητα")}${Q("c_u_sem","Φυσιολογικό σπερμοδιάγραμμα (WHO)")}`]);}
+  return `<div class="card rh crcard"><h3>Διαγνωστικά κριτήρια (ESHRE)</h3>
+  <p class="small muted">Υπολογίζονται από το ιστορικό και τις απαντήσεις σου. Οι γκρι διακεκομμένες επιλογές είναι αυτόματες από το ιστορικό· πάτα για να τις επιβεβαιώσεις ή να τις αλλάξεις. Υποστήριξη απόφασης, όχι υποκατάστατο της κλινικής κρίσης.</p>
+  <div class="crsum">${out.map(([k,t,v])=>`<a href="#" data-crgo="${k}" class="crchip ${v[0]}">${t.split(" (")[0]}: ${v[1].split(" (")[0]}</a>`).join("")}</div>
+  ${out.map(([k,t,v,body])=>`<details id="cr_${k}"${rhOpen.has("cr_"+k)?" open":""}><summary>${t}</summary>${crVerdict(v[0],v[1],v[2])}${body}${REF(k)}</details>`).join("")}</div>`;
+}
+function gyCritBind(){
+  document.querySelectorAll(".crcard details").forEach(d=>d.ontoggle=()=>{const k=d.id;d.open?rhOpen.add(k):rhOpen.delete(k);});
+  document.querySelectorAll("[data-crgo]").forEach(a=>a.onclick=e=>{e.preventDefault();const d=$("#cr_"+a.dataset.crgo);d.open=true;d.scrollIntoView({behavior:"smooth",block:"start"});});
+}
 /* ================= ΕΚΚΙΝΗΣΗ ================= */
 loadLocal();
 if(APP==="patients"){renderAcct();initFirebase();}
@@ -3451,7 +3547,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795904447";
+const BUILD="1795959201";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
