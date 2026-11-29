@@ -160,6 +160,7 @@ main{min-width:0}
 .cardbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin:0 0 14px}
 .cardbar .cb{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:5px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
 .cardbar .cb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.cbw{display:inline-flex;align-items:center;gap:2px}.cbx{border:0;background:transparent;color:var(--ink-3);cursor:pointer;font-size:13px;padding:2px 5px;border-radius:50%}.cbx:hover{background:var(--crit-soft);color:var(--crit)}
 .cardbar select{margin-left:auto;font-size:13.5px}
 @media (max-width:600px){.cardbar select{margin-left:0;width:100%}}
 .scrim{display:none;position:fixed;inset:0;background:rgba(10,15,20,.45);z-index:39}
@@ -185,7 +186,7 @@ abbr[title]{text-decoration:underline dotted;text-underline-offset:2px;cursor:he
  html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#000!important}
  body{font-size:10.5pt;line-height:1.45}
  .topbar,nav.side,.side,.scrim,.backrow,#backDesk,#backBtn,#menuBtn,#updBar,#abbrTip,.dialog-bg,.phlb,.noprint,
- .gcbar,.nvq,.nvform,.exadd,.exnote,[data-exnote],.exact,.exx,.phbtns,.phdel,.cardbar .cb[data-cbadd],select[data-cbadd],
+ .gcbar,.nvq,.nvform,.exadd,.exnote,[data-exnote],.exact,.exx,.phbtns,.phdel,.cardbar .cb[data-cbadd],select[data-cbadd],.cbx,
  button.btn,a.btn,.langsw,.navclose{display:none!important}
  .app{display:block!important;min-height:0!important}
  main{padding:0!important;margin:0!important;max-width:none!important;width:auto!important}
@@ -2825,7 +2826,7 @@ function cardBarHTML(t,id){
   const r=recFind(t,id); if(!r) return "";
   const L=recsOfPerson(pidOf(r));
   const lab=x=>x.t==="ivf"?`Εξωσωματική · ${x.r.cycles.length} κύκλ.`:x.t==="preg"?("Μαιευτικό"+(x.r.closed?" · ολοκληρωμένη":(x.sub?" · "+x.sub:""))):("Γυναικολογικό"+(x.r.visits&&x.r.visits.length?` · ${x.r.visits.length} επισκ.`:""));
-  return `<div class="cardbar"><span class="small muted">Καρτέλες ασθενούς:</span>${L.map(x=>`<button class="cb${x.t===t&&x.id===id?" on":""}${x.r&&x.r.closed?" done":""}" data-cbopen="${x.t}:${x.id}">${esc(lab(x))}</button>`).join("")}<select data-cbadd="${t}:${id}" aria-label="Προσθήκη καρτέλας"><option value="">+ Προσθήκη καρτέλας…</option>${types.map(ty=>`<option value="${ty[0]}">${ty[1]}</option>`).join("")}</select></div>`;
+  return `<div class="cardbar"><span class="small muted">Καρτέλες ασθενούς:</span>${L.map(x=>`<span class="cbw"><button class="cb${x.t===t&&x.id===id?" on":""}${x.r&&x.r.closed?" done":""}" data-cbopen="${x.t}:${x.id}">${esc(lab(x))}</button><button class="cbx" data-cbdel="${x.t}:${x.id}" title="Διαγραφή αυτής της καρτέλας" aria-label="Διαγραφή καρτέλας">✕</button></span>`).join("")}<select data-cbadd="${t}:${id}" aria-label="Προσθήκη καρτέλας"><option value="">+ Προσθήκη καρτέλας…</option>${types.map(ty=>`<option value="${ty[0]}">${ty[1]}</option>`).join("")}</select></div>`;
 }
 function addCardFor(t,id,nt){
   const s=recFind(t,id); if(!s) return; const pid=pidOf(s); s.pid=pid; const nm=recName(t,s), si=s.info||{};
@@ -3910,6 +3911,25 @@ async function autoEscrow(){try{if(CRAW&&USERMETA&&!USERMETA.escrow&&!USERMETA.e
 function pendingResetCheck(){let f=null;try{f=localStorage.getItem("pwResetPending");}catch(e){}if(!f||!USER||MODE!=="cloud-locked")return;try{localStorage.removeItem("pwResetPending");}catch(e){}
   if(!USERMETA||!USERMETA.escrow){openDlg(`<h3 style="margin-top:0">Επαναφορά συνθηματικού</h3><p class="small">Ο σύνδεσμος σε σύνδεσε ως <b>${esc(USER.email||"")}</b>, αλλά σε αυτόν τον λογαριασμό δεν βρέθηκαν φάκελοι με επαναφορά μέσω email. Αν οι φάκελοί σου είναι στον λογαριασμό Google, πάτα «Αποσύνδεση», συνδέσου με Google και πάτα ξανά «Ξέχασα το συνθηματικό».</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">OK</button></div>`);return;}
   if(USERMETA.escrow&&recentLogin()){if(location.hash!=="#tracker")location.hash="#tracker";setTimeout(dlgForgotEscrow,300);}}
+/* Delete one card of a patient (Greek builds only) */
+const CARD_NAME={ivf:"Εξωσωματική",preg:"Μαιευτικό",gyn:"Γυναικολογικό"};
+function delCardDlg(t,id){
+  const r=recFind(t,id);if(!r)return;const pid=pidOf(r),others=recsOfPerson(pid).filter(x=>!(x.t===t&&x.id===id));
+  openDlg(`<h3 style="margin-top:0">Διαγραφή καρτέλας</h3><p>Να διαγραφεί οριστικά η καρτέλα <b>${CARD_NAME[t]}</b> της ασθενούς <b>${esc(recName(t,r)||"χωρίς όνομα")}</b>, μαζί με τις επισκέψεις, τις εξετάσεις και τις φωτογραφίες της;</p>
+  <p class="small muted">${others.length?"Οι άλλες καρτέλες της ασθενούς ("+others.map(x=>CARD_NAME[x.t]).join(", ")+") παραμένουν.":"Είναι η μόνη καρτέλα της ασθενούς: θα διαγραφεί και η ασθενής από τη λίστα."} Η διαγραφή δεν αναιρείται.</p>
+  <div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn danger" id="cdGo">Διαγραφή</button></div>`);
+  $("#cdGo").onclick=()=>{
+    (r.photos||[]).forEach(ph=>{try{phRemove(ph);}catch(e){}});
+    if(t==="ivf"){DB.patients=DB.patients.filter(x=>x.id!==id);if(CUR===id){CUR=null;CURC=null;}}
+    else if(t==="preg"){DB.preg=(DB.preg||[]).filter(x=>x.id!==id);if(typeof PREG!=="undefined")PREG=DB.preg;}
+    else DB.gyn=(DB.gyn||[]).filter(x=>x.id!==id);
+    save();closeDlg();
+    const cur=(location.hash||"").slice(1), here=(t==="preg"&&cur==="k-"+id)||(t==="gyn"&&cur==="gy-"+id)||(t==="ivf"&&cur==="tracker");
+    if(here&&others.length)openRec(others[0].t,others[0].id);else if(here||cur.startsWith("k-")||cur.startsWith("gy-"))location.hash="tracker";
+    if((location.hash||"").slice(1)==="tracker")refreshTracker();else if(typeof afterModeChange==="function")afterModeChange();
+  };
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-cbdel]");if(!b)return;e.preventDefault();e.stopPropagation();const [t,id]=b.dataset.cbdel.split(":");delCardDlg(t,id);},true);
 /* ================= ΕΚΚΙΝΗΣΗ ================= */
 loadLocal();
 if(APP==="patients"){renderAcct();initFirebase();}
@@ -3926,7 +3946,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795967912";
+const BUILD="1795968178";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
