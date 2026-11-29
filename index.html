@@ -2324,7 +2324,7 @@ function pageAbout(){
   <h2>Πώς γράφτηκε το περιεχόμενο</h2><p>Βάση είναι οι κατευθυντήριες οδηγίες ESHRE για τη διέγερση ωοθηκών ${cite("{{eshre19;eshre25}}")}, ανασκοπήσεις Cochrane και RCT ή μετα-αναλύσεις που αναζητήθηκαν στο PubMed. Όπου η τεκμηρίωση είναι αδύναμη, αναφέρεται. Οι δόσεις δίνονται ως εύρη που χρησιμοποιούνται στην κλινική πράξη και στις μελέτες.</p>
   ${APP==="patients"?`  <h2>Φάκελοι ασθενών, ασφάλεια και GDPR</h2>
   <p><b>Χωρίς σύνδεση:</b> οι φάκελοι αποθηκεύονται μόνο στον browser της συσκευής (localStorage).</p>
-  <p><b>Με σύνδεση Google:</b> κάθε φάκελος κρυπτογραφείται στη συσκευή σου με AES-GCM 256 bit. Το κλειδί παράγεται από το προσωπικό σου συνθηματικό (PBKDF2-SHA256, 310.000 επαναλήψεις) και δεν φεύγει ποτέ από τη συσκευή. Στο Firebase (Firestore, Φρανκφούρτη, ΕΕ) αποθηκεύεται μόνο το κρυπτογραφημένο περιεχόμενο. Οι κανόνες ασφαλείας επιτρέπουν σε κάθε λογαριασμό πρόσβαση μόνο στους δικούς του φακέλους. Αν χαθεί το συνθηματικό, τα δεδομένα δεν ανακτώνται.</p>
+  <p><b>Με σύνδεση Google:</b> κάθε φάκελος κρυπτογραφείται στη συσκευή σου με AES-GCM 256 bit. Το κλειδί παράγεται από το προσωπικό σου συνθηματικό (PBKDF2-SHA256, 310.000 επαναλήψεις) και δεν φεύγει ποτέ από τη συσκευή. Στο Firebase (Firestore, Φρανκφούρτη, ΕΕ) αποθηκεύεται μόνο το κρυπτογραφημένο περιεχόμενο. Οι κανόνες ασφαλείας επιτρέπουν σε κάθε λογαριασμό πρόσβαση μόνο στους δικούς του φακέλους. Αν χαθεί το συνθηματικό, τα δεδομένα ανακτώνται μόνο με το κλειδί ανάκτησης ή με την προαιρετική επαναφορά μέσω λογαριασμού, η οποία φυλάσσει αντίγραφο του κλειδιού στον λογαριασμό σου.</p>
   <p>Κάθε γιατρός παραμένει υπεύθυνος επεξεργασίας για τα δεδομένα των ασθενών του. Χρησιμοποίησε κωδικό αντί για ονοματεπώνυμο και ενημέρωσε τις ασθενείς σύμφωνα με την πολιτική της δομής σου.</p>`:""}
   <h2>Οδικός χάρτης</h2><ol><li><b>Φάση 1 (ολοκληρώθηκε):</b> ανταγωνιστής, μακρύς αγωνιστής, PPOS, HRT-FET, φαρμακολογία, φάκελοι ασθενών.</li><li><b>Φάση 2 (ολοκληρώθηκε):</b> flare, υπερ-μακρύ, ήπια διέγερση, DuoStim, διατήρηση γονιμότητας, IVM, στρατηγικές POSEIDON και OHSS, FET σε φυσικό κύκλο και με λετροζόλη, νέα φάρμακα, αποτελέσματα κύκλου.</li><li><b>Φάση 3 (ολοκληρώθηκε):</b> 30 μελέτες με αντίκτυπο, μαζί με εργαστήριο, PGT-A και add-ons.</li><li><b>Φάση 4 (ολοκληρώθηκε):</b> εργαλεία (αρχική δόση FSH, FORT/FOI, ημερομηνίες μεταφοράς, μονάδες), quiz, λήπτριες ωαρίων, όροι χρήσης.</li></ol>`;
 }
@@ -2599,7 +2599,7 @@ async function setupPass(p1){
   const meta={salt:b64(salt),iter:KDF_ITER,kdf:"PBKDF2-SHA256",cipher:"AES-GCM-256",verifier,cfgEnc,created:firebase.firestore.FieldValue.serverTimestamp()};
   await FS.collection("users").doc(USER.uid).set(meta);
   USERMETA=meta; CKEY=key; await loadCloud();
-  if(typeof dlgRecovery==="function")setTimeout(()=>dlgRecovery(true),300);
+  if(typeof dlgEscrow==="function")setTimeout(()=>dlgEscrow(true),300);
 }
 async function unlock(pass){
   let raw=null;
@@ -3750,8 +3750,59 @@ function dlgRecovery(first){
       $("#rcCopy").onclick=()=>{try{navigator.clipboard.writeText(code);$("#rcCopy").textContent="Αντιγράφηκε";}catch(e){}};renderAcct();}
     catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#rcGo").disabled=false;}};
 }
+/* Επαναφορά μέσω λογαριασμού (escrow): αντίγραφο του κλειδιού στον λογαριασμό */
+async function enableEscrow(){
+  if(!CRAW) throw new Error("locked");
+  const k=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const kk=await crypto.subtle.importKey("raw",k,"AES-GCM",false,["encrypt","decrypt"]);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},kk,CRAW));
+  const e={k:b64(k),iv:b64(iv),ct:b64(ct),date:new Date().toISOString().slice(0,10)};
+  if(!(await verifyDEK(await escrowRaw(e),USERMETA))) throw new Error("verify");
+  await FS.collection("users").doc(USER.uid).update({escrow:e}); USERMETA={...USERMETA,escrow:e};
+}
+async function disableEscrow(){await FS.collection("users").doc(USER.uid).update({escrow:firebase.firestore.FieldValue.delete()});USERMETA={...USERMETA};delete USERMETA.escrow;}
+async function escrowRaw(e){const kk=await crypto.subtle.importKey("raw",unb64(e.k),"AES-GCM",false,["decrypt"]);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(e.iv)},kk,unb64(e.ct)));}
+async function recoverEscrow(np){
+  const snap=await FS.collection("users").doc(USER.uid).get({source:"server"});USERMETA=snap.data();
+  if(!USERMETA.escrow) return false;
+  const raw=await escrowRaw(USERMETA.escrow); const key=await verifyDEK(raw,USERMETA); if(!key) return false;
+  CKEY=key; CRAW=raw; await changePass(np); await loadCloud(); return true;
+}
+function recentLogin(){try{return Date.now()-new Date(USER.metadata.lastSignInTime).getTime()<10*60000;}catch(e){return false;}}
+/* Νέα αρχή: διαγραφή όλων των κρυπτογραφημένων φακέλων και νέο συνθηματικό */
+async function startOver(np){
+  const u=FS.collection("users").doc(USER.uid);
+  for(const c of ["patients","photos"]){const q=await u.collection(c).get();for(const d of q.docs)await u.collection(c).doc(d.id).delete();}
+  await setupPass(np);
+}
+function pwPair(p){return `<label class="f">Νέο συνθηματικό (τουλάχιστον 10 χαρακτήρες)<input type="password" id="${p}1" autocomplete="new-password"></label><label class="f">Επανάληψη<input type="password" id="${p}2" autocomplete="new-password"></label>`;}
+function pwOk(p,m){const a=$("#"+p+"1").value,b=$("#"+p+"2").value;if(a.length<10){m.textContent="Χρειάζονται τουλάχιστον 10 χαρακτήρες.";return null;}if(a!==b){m.textContent="Τα δύο συνθηματικά δεν ταιριάζουν.";return null;}return a;}
 function dlgForgot(){
-  if(!(USERMETA&&USERMETA.wrapR)){openDlg(`<h3 style="margin-top:0">Ξέχασα το συνθηματικό</h3><p>Δεν έχει δημιουργηθεί κλειδί ανάκτησης για αυτόν τον λογαριασμό.</p><p class="small">Οι φάκελοι είναι κρυπτογραφημένοι με το συνθηματικό σου και κανείς (ούτε εμείς ούτε η Google) δεν μπορεί να τους ανοίξει χωρίς αυτό. Δοκίμασε παραλλαγές που ίσως χρησιμοποίησες ή κοίτα στον διαχειριστή κωδικών σου.</p><div class="row" style="justify-content:flex-end"><button class="btn pri" onclick="closeDlg()">OK</button></div>`);return;}
+  const hasR=!!(USERMETA&&USERMETA.wrapR), hasE=!!(USERMETA&&USERMETA.escrow);
+  openDlg(`<h3 style="margin-top:0">Ξέχασα το συνθηματικό</h3><p class="small">Διάλεξε τρόπο για να ορίσεις νέο συνθηματικό.</p>
+  <div style="display:grid;gap:8px">
+   ${hasE?`<button class="btn pri" id="fgE">Επαναφορά μέσω λογαριασμού (κρατάς τους φακέλους)</button>`:""}
+   ${hasR?`<button class="btn${hasE?"":" pri"}" id="fgR">Με κλειδί ανάκτησης (κρατάς τους φακέλους)</button>`:""}
+   ${!hasE&&!hasR?`<div class="callout warn"><p class="small">Δεν έχει ενεργοποιηθεί επαναφορά μέσω λογαριασμού ούτε κλειδί ανάκτησης. Οι υπάρχοντες φάκελοι δεν μπορούν να ανοίξουν χωρίς το παλιό συνθηματικό. Μπορείς να ξεκινήσεις από την αρχή με νέο συνθηματικό.</p></div>`:""}
+   <button class="btn danger" id="fgS">Νέα αρχή: νέο συνθηματικό και διαγραφή των κρυπτογραφημένων φακέλων</button>
+   <button class="btn" onclick="closeDlg()">Ακύρωση</button></div>`);
+  const e=$("#fgE");if(e)e.onclick=dlgForgotEscrow; const r=$("#fgR");if(r)r.onclick=dlgForgotRec; $("#fgS").onclick=dlgStartOver;
+}
+function dlgForgotEscrow(){
+  if(!recentLogin()){openDlg(`<h3 style="margin-top:0">Επαναφορά μέσω λογαριασμού</h3><p class="small">Για ασφάλεια χρειάζεται πρόσφατη σύνδεση. Πάτα «Αποσύνδεση», συνδέσου ξανά (Google ή email) και μέσα σε 10 λεπτά πάτα πάλι «Ξέχασα το συνθηματικό».</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Κλείσιμο</button><button class="btn pri" onclick="closeDlg();signOut()">Αποσύνδεση τώρα</button></div>`);return;}
+  openDlg(`<h3 style="margin-top:0">Επαναφορά μέσω λογαριασμού</h3><p class="small">Συνδεδεμένος ως <b>${esc(USER.email||"")}</b>. Όρισε νέο συνθηματικό. Οι φάκελοι παραμένουν.</p><div class="form" style="grid-template-columns:1fr">${pwPair("fe")}</div>
+  <p class="small" id="feMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="feGo">Ορισμός νέου συνθηματικού</button></div>`);
+  $("#feGo").onclick=async()=>{const m=$("#feMsg"),a=pwOk("fe",m);if(!a)return;$("#feGo").disabled=true;m.style.color="var(--ink-2)";m.textContent="Επαναφορά…";
+    try{const ok=await recoverEscrow(a);if(!ok){m.style.color="var(--crit)";m.textContent="Η επαναφορά απέτυχε.";$("#feGo").disabled=false;return;}closeDlg();}catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#feGo").disabled=false;}};
+}
+function dlgStartOver(){
+  openDlg(`<h3 style="margin-top:0">Νέα αρχή</h3><div class="callout crit"><p class="small"><b>Θα διαγραφούν οριστικά όλοι οι κρυπτογραφημένοι φάκελοι και οι φωτογραφίες αυτού του λογαριασμού.</b> Δεν αναιρείται. Κάν' το μόνο αν είσαι σίγουρος ότι δεν θυμάσαι το συνθηματικό.</p></div>
+  <div class="form" style="grid-template-columns:1fr">${pwPair("so")}<label class="f">Γράψε ΔΙΑΓΡΑΦΗ για επιβεβαίωση<input id="soC" autocomplete="off"></label></div>
+  <p class="small" id="soMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn danger" id="soGo">Διαγραφή και νέο συνθηματικό</button></div>`);
+  $("#soGo").onclick=async()=>{const m=$("#soMsg"),a=pwOk("so",m);if(!a)return;if($("#soC").value.trim().toUpperCase()!=="ΔΙΑΓΡΑΦΗ"){m.textContent="Γράψε ΔΙΑΓΡΑΦΗ για επιβεβαίωση.";return;}
+    $("#soGo").disabled=true;m.style.color="var(--ink-2)";m.textContent="Διαγραφή και δημιουργία…";try{await startOver(a);closeDlg();}catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#soGo").disabled=false;}};
+}
+function dlgForgotRec(){
   openDlg(`<h3 style="margin-top:0">Ξέχασα το συνθηματικό</h3><p class="small">Γράψε το κλειδί ανάκτησης και όρισε νέο συνθηματικό.</p>
   <div class="form" style="grid-template-columns:1fr"><label class="f">Κλειδί ανάκτησης<input id="rvC" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" autocomplete="off" style="font-family:var(--f-mono)"></label><label class="f">Νέο συνθηματικό (τουλάχιστον 10 χαρακτήρες)<input type="password" id="rv1" autocomplete="new-password"></label><label class="f">Επανάληψη<input type="password" id="rv2" autocomplete="new-password"></label></div>
   <p class="small" id="rvMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="rvGo">Ανάκτηση</button></div>`);
@@ -3761,7 +3812,17 @@ function dlgForgot(){
     catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#rvGo").disabled=false;}};
 }
 
-function acctSecHTML(){return `<div style="margin-top:8px;display:grid;gap:3px"><a href="javascript:void 0" class="small" onclick="dlgChangePass()">Αλλαγή συνθηματικού φακέλων</a><a href="javascript:void 0" class="small" onclick="dlgRecovery()">${USERMETA&&USERMETA.wrapR?"Νέο κλειδί ανάκτησης":"Δημιουργία κλειδιού ανάκτησης"}</a>${USERMETA&&USERMETA.wrapR?"":`<span class="small" style="color:var(--crit)">Δεν έχεις κλειδί ανάκτησης: αν ξεχάσεις το συνθηματικό, οι φάκελοι χάνονται.</span>`}${USER.providerData.some(p=>p.providerId==="password")?`<a href="javascript:void 0" class="small" onclick="acctPassReset()">Αλλαγή κωδικού λογαριασμού</a>`:""}</div>`;}
+function acctSecHTML(){return `<a href="javascript:void 0" class="small" onclick="dlgEscrow()">Επαναφορά μέσω λογαριασμού: <b>${USERMETA&&USERMETA.escrow?"ενεργή":"ανενεργή"}</b></a><div style="margin-top:8px;display:grid;gap:3px"><a href="javascript:void 0" class="small" onclick="dlgChangePass()">Αλλαγή συνθηματικού φακέλων</a><a href="javascript:void 0" class="small" onclick="dlgRecovery()">${USERMETA&&USERMETA.wrapR?"Νέο κλειδί ανάκτησης":"Δημιουργία κλειδιού ανάκτησης"}</a>${USERMETA&&(USERMETA.wrapR||USERMETA.escrow)?"":`<span class="small" style="color:var(--crit)">Χωρίς επαναφορά: αν ξεχάσεις το συνθηματικό, οι φάκελοι χάνονται.</span>`}${USER.providerData.some(p=>p.providerId==="password")?`<a href="javascript:void 0" class="small" onclick="acctPassReset()">Αλλαγή κωδικού λογαριασμού</a>`:""}</div>`;}
+
+function dlgEscrow(first){
+  const on=!!(USERMETA&&USERMETA.escrow);
+  openDlg(`<h3 style="margin-top:0">Επαναφορά μέσω λογαριασμού</h3>
+  <p class="small">${first?"Οι φάκελοί σου είναι έτοιμοι. ":""}Αν την ενεργοποιήσεις, όταν ξεχάσεις το συνθηματικό αρκεί να συνδεθείς ξανά στον λογαριασμό σου (Google ή email) για να ορίσεις νέο, χωρίς να χαθούν οι φάκελοι.</p>
+  <p class="small muted">Τι αλλάζει στην ασφάλεια: ένα αντίγραφο του κλειδιού κρυπτογράφησης φυλάσσεται στον λογαριασμό σου στο Firebase. Έτσι η προστασία των φακέλων στηρίζεται πια στον λογαριασμό (Google/email) και όχι μόνο στο συνθηματικό. Ο διαχειριστής του Firebase project έχει τεχνικά πρόσβαση σε αυτό το αντίγραφο. Αν θέλεις μέγιστη ιδιωτικότητα, άφησέ τη ανενεργή και φτιάξε μόνο κλειδί ανάκτησης.</p>
+  <p class="small" id="esMsg" style="color:var(--crit)"></p>
+  <div class="row" style="justify-content:flex-end;flex-wrap:wrap;gap:6px"><button class="btn" onclick="closeDlg()">${first?"Αργότερα":"Κλείσιμο"}</button>${first?`<button class="btn" onclick="dlgRecovery()">Μόνο κλειδί ανάκτησης</button>`:""}<button class="btn ${on?"danger":"pri"}" id="esGo">${on?"Απενεργοποίηση":"Ενεργοποίηση"}</button></div>`);
+  $("#esGo").onclick=async()=>{const m=$("#esMsg");$("#esGo").disabled=true;try{on?await disableEscrow():await enableEscrow();renderAcct();m.style.color="var(--ok)";m.textContent=on?"Απενεργοποιήθηκε.":"Ενεργοποιήθηκε. Αν ξεχάσεις το συνθηματικό, πάτα «Ξέχασα το συνθηματικό» στην οθόνη ξεκλειδώματος.";$("#esGo").outerHTML=`<button class="btn pri" onclick="closeDlg()">OK</button>`;}catch(e){m.style.color="var(--crit)";m.textContent="Απέτυχε ("+(e.code||e.message)+").";$("#esGo").disabled=false;}};
+}
 /* ================= ΕΚΚΙΝΗΣΗ ================= */
 loadLocal();
 if(APP==="patients"){renderAcct();initFirebase();}
@@ -3778,7 +3839,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795966727";
+const BUILD="1795967026";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
