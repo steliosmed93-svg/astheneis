@@ -501,7 +501,17 @@ nav.side{background:#ffffff!important}
 .topbar .brand,.topbar .brand-kicker{color:#fff!important}
 .brand-kicker{color:#C99418!important}
 .navlink.on{background:var(--accent-soft)!important;color:var(--accent)!important}
+:root[data-mode="dark"]{--ink:#ECEAFF;--ink-2:#CAC5F2;--ink-3:#9C97C6;--paper:#15122B;--card:#1F1B3D;--line:#342E62;--tint:#28224F;--accent:#AEA3FF;--accent-soft:#2F2866;--teal:#F2C14E;--teal-soft:#3A2F12;--ok:#7fd19a;--ok-soft:#173225;--warn:#f3b862;--warn-soft:#3b2d14;--crit:#ff8a80;--crit-soft:#41201d;color-scheme:dark}
+:root[data-mode="dark"],:root[data-mode="dark"] body{background:#15122B}
+:root[data-mode="dark"] nav.side{background:#1A1734!important}
+:root[data-mode="dark"] .card,:root[data-mode="dark"] details.acc,:root[data-mode="dark"] .exitem,:root[data-mode="dark"] .phit{background:#1F1B3D}
+:root[data-mode="dark"] input,:root[data-mode="dark"] select,:root[data-mode="dark"] textarea{background:#15122B;color:var(--ink);border-color:var(--line)}
+:root[data-mode="dark"] .topbar{background:#3B2F9E!important}
+.themebtn{margin:4px 8px 8px;width:calc(100% - 16px)}
 </style>
+<script>try{if(localStorage.getItem("patmode")==="dark")document.documentElement.setAttribute("data-mode","dark");}catch(e){}
+function patMode(){const d=document.documentElement,on=d.getAttribute("data-mode")!=="dark";if(on)d.setAttribute("data-mode","dark");else d.removeAttribute("data-mode");try{localStorage.setItem("patmode",on?"dark":"light");}catch(e){}document.querySelectorAll(".themebtn").forEach(b=>b.textContent=on?"☀️ Φωτεινό θέμα":"🌙 Σκοτεινό θέμα");}
+document.addEventListener("DOMContentLoaded",()=>document.querySelectorAll(".themebtn").forEach(b=>b.textContent=document.documentElement.getAttribute("data-mode")==="dark"?"☀️ Φωτεινό θέμα":"🌙 Σκοτεινό θέμα"));</script>
 </head>
 <body>
 <div class="topbar"><button class="btn sm" id="menuBtn" aria-label="Άνοιγμα μενού">☰ Μενού</button><button class="btn sm backbtn" id="backBtn" aria-label="Πίσω">‹ Πίσω</button><a class="brandlink sm" href="#tracker"><svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Λογότυπο Φάκελοι Ασθενών"><rect width="64" height="64" rx="15" fill="#6656E0"/><path d="M12 22.5a4 4 0 0 1 4-4h10.2l4.3 4.6H48a4 4 0 0 1 4 4V46a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" fill="#E2DDFF"/><path d="M12 28.5a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4V46a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" fill="#ffffff"/><rect x="29" y="30.5" width="6" height="15" rx="1.6" fill="#F2B33D"/><rect x="24.5" y="35" width="15" height="6" rx="1.6" fill="#F2B33D"/><circle cx="47.5" cy="15.5" r="4.2" fill="#F2B33D"/></svg><span><span class="brand">Φάκελοι</span><span class="brand-kicker">ΑΣΘΕΝΩΝ</span></span></a></div>
@@ -509,7 +519,7 @@ nav.side{background:#ffffff!important}
 <nav class="side" id="side">
   <button class="btn sm navclose" id="navClose" aria-label="Κλείσιμο μενού">✕ Κλείσιμο</button>
   <a class="brandlink" href="#tracker" aria-label="Αρχική"><svg class="mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Λογότυπο Φάκελοι Ασθενών"><rect width="64" height="64" rx="15" fill="#6656E0"/><path d="M12 22.5a4 4 0 0 1 4-4h10.2l4.3 4.6H48a4 4 0 0 1 4 4V46a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" fill="#E2DDFF"/><path d="M12 28.5a4 4 0 0 1 4-4h32a4 4 0 0 1 4 4V46a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4z" fill="#ffffff"/><rect x="29" y="30.5" width="6" height="15" rx="1.6" fill="#F2B33D"/><rect x="24.5" y="35" width="15" height="6" rx="1.6" fill="#F2B33D"/><circle cx="47.5" cy="15.5" r="4.2" fill="#F2B33D"/></svg><span><span class="brand">Φάκελοι</span><span class="brand-kicker">ΑΣΘΕΝΩΝ</span></span></a>
-  <div class="brand-sub">Κρυπτογραφημένοι φάκελοι ασθενών για γυναικολόγους</div>
+  <div class="brand-sub">Κρυπτογραφημένοι φάκελοι ασθενών για γυναικολόγους</div><button class="btn sm themebtn" onclick="patMode()">🌙 Σκοτεινό θέμα</button>
   
   <div id="navlinks"></div>
   <div id="acct"></div>
@@ -3768,7 +3778,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795966613";
+const BUILD="1795966727";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
