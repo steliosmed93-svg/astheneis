@@ -141,6 +141,7 @@ main{min-width:0}
 .crsum{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.crchip{font-size:12.5px;padding:4px 10px;border-radius:999px;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--card)}.crchip.crit{background:var(--crit-soft);border-color:var(--crit);color:var(--crit)}.crchip.warn{background:var(--warn-soft);border-color:var(--warn)}.crchip.ok{background:var(--ok-soft)}.crchip.info{background:var(--teal-soft)}
 .autot{font-size:11.5px;color:var(--ink-3);font-style:italic}.seg button.auto{outline:1.5px dashed var(--ink-3);outline-offset:-3px;color:var(--ink)}
 .crref{margin-top:8px;font-size:12px}
+.nvcal{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;width:100%;max-width:420px;box-sizing:border-box;background:var(--card);overflow:hidden}.nvch{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.nvgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:100%}.nvwd{font-size:11.5px;text-align:center;color:var(--ink-3)}.nvd{position:relative;min-width:0!important;width:100%!important;max-width:100%!important;box-sizing:border-box!important;padding:0!important;margin:0!important;text-align:center;height:42px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;padding:0}.nvd:hover{background:var(--tint)}.nvd.wk{color:var(--ink-3)}.nvd.td{border-color:var(--accent);font-weight:700}.nvd.sel{background:var(--accent);border-color:var(--accent);color:#fff}.nvd.past{opacity:.35;cursor:default}.nvd i{position:absolute;top:2px;right:3px;font-style:normal;font-size:10px;min-width:14px;height:14px;line-height:14px;border-radius:7px;background:var(--teal);color:#222}
 .allerg{display:block;margin:6px 0 4px;padding:7px 12px;border-radius:8px;background:var(--crit-soft);border:1.5px solid var(--crit);color:var(--crit);font-size:14px;font-weight:500}.allerg b{font-weight:700}
 @media print{.allerg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .vph{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.vphit{position:relative;display:inline-block}.vphth{border:1px solid var(--line);border-radius:8px;padding:0;overflow:hidden;width:64px;height:64px;cursor:pointer;background:var(--tint)}.vphth img{width:100%;height:100%;object-fit:cover;display:block}.vphx{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--crit);color:#fff;font-size:11px;cursor:pointer;line-height:20px;padding:0}.vphbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px dashed var(--line);border-radius:8px;cursor:pointer;font-size:18px;background:var(--card)}.vphbtn:hover{background:var(--tint)}tr.vphrow td{border-top:0;padding-top:0}.pg-ed{width:auto!important;height:auto!important;padding:3px 10px!important;border:1px solid var(--line)!important;border-radius:999px!important;font-size:13px;color:var(--accent)!important;margin-left:auto}
@@ -2047,16 +2048,36 @@ function nextHTML(t,id){
    <label class="f">Ώρα<input type="time" data-nvf="tm" value="${esc(n.tm||"")}"></label>
    <label class="f nvwhy">Αιτία / τι θα γίνει<input data-nvf="why" value="${esc(n.why||"")}" placeholder="π.χ. υπερηχογράφημα 32 εβδ., αποτελέσματα εξετάσεων"></label>
   </div>
+  <div class="row nvq"><button class="btn sm ${NV_CAL[key]?"pri":""}" data-nvcal>📅 ${NV_CAL[key]?"Κλείσιμο ημερολογίου":"Επιλογή από ημερολόγιο"}</button></div>
+  ${NV_CAL[key]?nvCalHTML(key,NV_CAL[key],n.d):""}
   <div class="row nvq"><span class="small muted">Γρήγορα:</span>${[["+1 εβδ.",7],["+2 εβδ.",14],["+4 εβδ.",28],["+3 μήνες",91],["+6 μήνες",182],["+1 έτος",365]].map(([l,d])=>`<button class="btn sm" data-nvadd="${d}">${l}</button>`).join("")}${n.d?`<button class="btn sm ghost" data-nvclr>Καθαρισμός</button>`:""}</div>
   ${n.d?`<div class="row nvq"><button class="btn sm" data-nvics>📱 Προσθήκη στο ημερολόγιο iPhone / Apple</button></div>`:""}
   ${!n.d&&cur&&cur.src==="visit"?`<p class="small muted">Από την τελευταία επίσκεψη: επανεξέταση ${exFmt(cur.d)}.</p>`:""}`}</div>`;
+}
+const NV_CAL={};
+function nvCalHTML(key,ym,sel){
+  const [Y,M]=ym.split("-").map(Number),first=new Date(Y,M-1,1),days=new Date(Y,M,0).getDate(),off=(first.getDay()+6)%7,td=today();
+  const map={};allPatients().forEach(x=>{const n=nvOf(x.t,x.r);if(n&&n.d&&n.d.startsWith(ym))(map[n.d]||(map[n.d]=[])).push({nm:recName(x.t,x.r)||"–",tm:n.tm||"",me:(x.t+":"+x.id)===key});});
+  const mn=["Ιανουάριος","Φεβρουάριος","Μάρτιος","Απρίλιος","Μάιος","Ιούνιος","Ιούλιος","Αύγουστος","Σεπτέμβριος","Οκτώβριος","Νοέμβριος","Δεκέμβριος"][M-1];
+  let cells="";for(let i=0;i<off;i++)cells+=`<span></span>`;
+  for(let d=1;d<=days;d++){const iso=`${Y}-${String(M).padStart(2,"0")}-${String(d).padStart(2,"0")}`,L=map[iso]||[],wk=((off+d-1)%7)>=5;
+    cells+=`<button class="nvd${iso===sel?" sel":""}${iso===td?" td":""}${iso<td?" past":""}${wk?" wk":""}" data-nvday="${iso}" title="${esc(L.map(x=>(x.tm?x.tm+" ":"")+x.nm).join("\n"))}"${iso<td?" disabled":""}>${d}${L.length?`<i>${L.length}</i>`:""}</button>`;}
+  const dayL=sel&&map[sel]?map[sel].filter(x=>!x.me):[];
+  return `<div class="nvcal"><div class="nvch"><button class="btn sm" data-nvmon="-1" aria-label="Προηγούμενος μήνας">‹</button><b>${mn} ${Y}</b><button class="btn sm" data-nvmon="1" aria-label="Επόμενος μήνας">›</button></div>
+   <div class="nvgrid">${["Δε","Τρ","Τε","Πε","Πα","Σα","Κυ"].map(x=>`<span class="nvwd">${x}</span>`).join("")}${cells}</div>
+   <p class="small muted" style="margin:6px 0 0">Πάτα μια μέρα για να οριστεί το ραντεβού. Ο αριθμός δείχνει πόσα ραντεβού έχεις ήδη εκείνη τη μέρα.${sel?` Μετά διάλεξε ώρα πιο πάνω.`:""}</p>
+   ${dayL.length?`<p class="small" style="margin:4px 0 0"><b>Την ίδια μέρα:</b> ${dayL.sort((a,b)=>a.tm.localeCompare(b.tm)).map(x=>esc((x.tm?x.tm+" ":"")+x.nm)).join(" · ")}</p>`:""}</div>`;
 }
 function nvRender(w){const [t,id]=w.dataset.nvw.split(":");w.outerHTML=nextHTML(t,id);}
 document.addEventListener("change",e=>{const w=e.target.closest&&e.target.closest("[data-nvw]");if(!w||!e.target.dataset.nvf)return;const [t,id]=w.dataset.nvw.split(":"),r=recFind(t,id);if(!r)return;
   r.nextv=r.nextv||{};r.nextv[e.target.dataset.nvf]=e.target.value.trim();if(!r.nextv.d&&!r.nextv.why&&!r.nextv.tm){const g=r.nextv.gid;delete r.nextv;gcForget(t,id,g);}else gcMarkDirty(t,id);save();if(e.target.dataset.nvf==="d")nvRender(w);});
 document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-nvw]");
   if(w){const [t,id]=w.dataset.nvw.split(":"),r=recFind(t,id);if(!r)return;const b=e.target.closest("button");if(!b)return;
-    if(b.dataset.nvadd){r.nextv=r.nextv||{};r.nextv.d=isoAdd(today(),+b.dataset.nvadd);gcMarkDirty(t,id);save();nvRender(w);}
+    const key=t+":"+id;
+    if(b.hasAttribute("data-nvcal")){NV_CAL[key]=NV_CAL[key]?null:((r.nextv&&r.nextv.d)||today()).slice(0,7);nvRender(w);return;}
+    if(b.dataset.nvmon){const [Y,M]=NV_CAL[key].split("-").map(Number),d=new Date(Y,M-1+(+b.dataset.nvmon),1);NV_CAL[key]=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");nvRender(w);return;}
+    if(b.dataset.nvday){r.nextv=r.nextv||{};r.nextv.d=b.dataset.nvday;gcMarkDirty(t,id);save();nvRender(w);const tm=document.querySelector(`[data-nvw="${key}"] [data-nvf="tm"]`);if(tm&&!r.nextv.tm)tm.focus();return;}
+    if(b.dataset.nvadd){r.nextv=r.nextv||{};r.nextv.d=isoAdd(today(),+b.dataset.nvadd);if(NV_CAL[key])NV_CAL[key]=r.nextv.d.slice(0,7);gcMarkDirty(t,id);save();nvRender(w);}
     else if(b.hasAttribute("data-nvics"))nvICS(t,id);
     else if(b.hasAttribute("data-nvclr")){const g=r.nextv&&r.nextv.gid;delete r.nextv;gcForget(t,id,g);save();nvRender(w);}return;}
   const o=e.target.closest&&e.target.closest("[data-nvopen]");if(o){const [t,id]=o.dataset.nvopen.split(":");openRec(t,id);}
@@ -2177,7 +2198,8 @@ function gcBarHTML(){return `<div class="gcbar"><span class="gclogo">📅 Google
 /* αυτόματο σπρώξιμο αλλαγών όταν υπάρχει ενεργή σύνδεση */
 let GC_T=null;
 function gcMarkDirty(t,id){const r=recFind(t,id);if(!r)return;if(r.nextv)r.nextv.dirty=1;
-  if(gcOn()&&gcValid()){clearTimeout(GC_T);GC_T=setTimeout(async()=>{try{await gcPush(t,id);save();gcStatus("✓ Ενημερώθηκε το ημερολόγιο");}catch(e){gcStatus("⚠ "+e.message);}},800);}}
+  if(gcOn()&&gcValid()){clearTimeout(GC_T);GC_T=setTimeout(async()=>{try{await gcPush(t,id);save();gcStatus("✓ Ενημερώθηκε το ημερολόγιο");}catch(e){gcStatus("⚠ "+e.message);}},800);}
+  else if(gcOn()&&!GC_BUSY){gcSync(true);}}
 function gcForget(t,id,gid){const r=recFind(t,id);if(!r||!gid)return;(r.gcDel||(r.gcDel=[])).push(gid);
   if(gcOn()&&gcValid()){setTimeout(async()=>{try{await gcPush(t,id);save();gcStatus("✓ Αφαιρέθηκε από το ημερολόγιο");}catch(e){gcStatus("⚠ "+e.message);}},300);}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-gcsync],[data-gcoff]");if(!b)return;
@@ -3994,7 +4016,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1796124971";
+const BUILD="1796128088";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
