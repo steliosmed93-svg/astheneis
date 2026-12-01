@@ -141,6 +141,10 @@ main{min-width:0}
 .crsum{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}.crchip{font-size:12.5px;padding:4px 10px;border-radius:999px;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--card)}.crchip.crit{background:var(--crit-soft);border-color:var(--crit);color:var(--crit)}.crchip.warn{background:var(--warn-soft);border-color:var(--warn)}.crchip.ok{background:var(--ok-soft)}.crchip.info{background:var(--teal-soft)}
 .autot{font-size:11.5px;color:var(--ink-3);font-style:italic}.seg button.auto{outline:1.5px dashed var(--ink-3);outline-offset:-3px;color:var(--ink)}
 .crref{margin-top:8px;font-size:12px}
+.allerg{display:block;margin:6px 0 4px;padding:7px 12px;border-radius:8px;background:var(--crit-soft);border:1.5px solid var(--crit);color:var(--crit);font-size:14px;font-weight:500}.allerg b{font-weight:700}
+@media print{.allerg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.vph{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}.vphit{position:relative;display:inline-block}.vphth{border:1px solid var(--line);border-radius:8px;padding:0;overflow:hidden;width:64px;height:64px;cursor:pointer;background:var(--tint)}.vphth img{width:100%;height:100%;object-fit:cover;display:block}.vphx{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--crit);color:#fff;font-size:11px;cursor:pointer;line-height:20px;padding:0}.vphbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px dashed var(--line);border-radius:8px;cursor:pointer;font-size:18px;background:var(--card)}.vphbtn:hover{background:var(--tint)}tr.vphrow td{border-top:0;padding-top:0}.pg-ed{width:auto!important;height:auto!important;padding:3px 10px!important;border:1px solid var(--line)!important;border-radius:999px!important;font-size:13px;color:var(--accent)!important;margin-left:auto}
+@media print{.vphbtn,.vphx{display:none}}
 .gtsel{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}.gtsel button{border:1px solid var(--line);background:var(--card);color:var(--ink-2);border-radius:999px;padding:5px 12px;font:inherit;font-size:13.5px;cursor:pointer}.gtsel button.on{background:var(--crit);border-color:var(--crit);color:#fff}
 .calc .chk{display:inline-flex;gap:6px;align-items:center;margin:4px 12px 0 0;font-size:14px}.calc .f.wide{grid-column:1/-1}
 .rh textarea{resize:vertical}
@@ -1995,6 +1999,33 @@ document.addEventListener("click",e=>{
   const d=e.target.closest("[data-phdel]");if(d){if(d.dataset.sure!=="1"){d.dataset.sure="1";d.textContent="Σίγουρα;";setTimeout(()=>{if(d.isConnected){d.dataset.sure="";d.textContent="Διαγραφή";}},4000);return;}
     const ph=r.photos.splice(+d.dataset.phdel,1)[0];save();phRemove(ph);phRerender(w);}
 });
+/* ---- Visit ultrasound photos (per visit) ---- */
+function vphHTML(t,id,vid){
+  const r=recFind(t,id);if(!r||!vid)return "";const key=t+":"+id+":"+vid;
+  const L=(r.photos||[]).map((p,i)=>({p,i})).filter(x=>x.p.vid===vid);
+  const pend=Object.values(PHPEND).filter(x=>x.key===t+":"+id&&x.vid===vid);
+  return `<div class="vph" data-vph="${key}">${L.map(({p,i})=>`<span class="vphit"><button class="vphth" data-vphopen="${i}" title="Άνοιγμα"><img src="${p.thumb}" alt="Υπερηχογράφημα" loading="lazy"></button><button class="vphx" data-vphdel="${i}" title="Διαγραφή φωτογραφίας">✕</button></span>`).join("")}
+  <label class="vphbtn" title="Λήψη με την κάμερα">📷<input type="file" accept="image/*" capture="environment" data-vphin hidden></label><label class="vphbtn" title="Από τη συλλογή">🖼<input type="file" accept="image/*" multiple data-vphin hidden></label>
+  ${pend.length?`<span class="small muted">${pend.map(x=>esc(x.msg)).join(" · ")}</span>`:L.length?"":`<span class="small muted">Υπερηχογράφημα επίσκεψης</span>`}</div>`;
+}
+function vphRefresh(t,id){document.querySelectorAll(`[data-vph^="${t}:${id}:"]`).forEach(w=>{const vid=w.dataset.vph.split(":")[2];w.outerHTML=vphHTML(t,id,vid);});phRerenderKey(t+":"+id);}
+async function vphAdd(t,id,vid,files){
+  const r=recFind(t,id);const v=(r&&r.visits||[]).find(x=>x.id===vid);const vd=v&&v.d||today();
+  for(const f of files){
+    const pk=uid();PHPEND[pk]={key:t+":"+id,vid,msg:"Ανεβαίνει…"};vphRefresh(t,id);
+    try{const im=await phLoadImg(f);let q=.78,full=phResize(im,PH_MAX,q);while(full.u.length>650000&&q>.4){q-=.1;full=phResize(im,PH_MAX,q);}
+      const th=phResize(im,PH_THUMB,.7),pid=uid(),where=await phStore(pid,full.u);PHCACHE[pid]=full.u;
+      const rr=recFind(t,id);(rr.photos||(rr.photos=[])).push({id:pid,vid,d:vd,type:"Υπερηχογράφημα",cap:"Επίσκεψη "+(vd||"").split("-").reverse().join("/"),thumb:th.u,w:full.w,h:full.h,where});save();delete PHPEND[pk];}
+    catch(e){console.warn(e);PHPEND[pk].msg="Αποτυχία: "+(e.message||e);setTimeout(()=>{delete PHPEND[pk];vphRefresh(t,id);},8000);}
+    vphRefresh(t,id);
+  }
+}
+document.addEventListener("change",e=>{const w=e.target.closest&&e.target.closest("[data-vph]");if(!w||!e.target.hasAttribute("data-vphin"))return;const [t,id,vid]=w.dataset.vph.split(":");const fs=[...e.target.files];e.target.value="";if(fs.length)vphAdd(t,id,vid,fs);});
+document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-vph]");if(!w)return;const [t,id,vid]=w.dataset.vph.split(":"),r=recFind(t,id);if(!r)return;
+  const o=e.target.closest("[data-vphopen]");if(o){e.preventDefault();e.stopPropagation();const L=(r.photos||[]).filter(p=>p.vid===vid);phLightbox({photos:L},L.indexOf(r.photos[+o.dataset.vphopen]));return;}
+  const d=e.target.closest("[data-vphdel]");if(d){e.preventDefault();e.stopPropagation();if(d.dataset.sure!=="1"){d.dataset.sure="1";d.textContent="?";d.title="Πάτα ξανά για διαγραφή";setTimeout(()=>{if(d.isConnected){d.dataset.sure="";d.textContent="✕";}},4000);return;}
+    const ph=r.photos.splice(+d.dataset.vphdel,1)[0];save();phRemove(ph);vphRefresh(t,id);}
+},true);
 
 /* ---- Επόμενη επίσκεψη ανά καρτέλα + λίστα επόμενων επισκέψεων στους Ασθενείς ---- */
 const NV_TYPE={ivf:"Εξωσωματική",preg:"Μαιευτικό",gyn:"Γυναικολογικό"};
@@ -2877,7 +2908,7 @@ function ptPane(p){
   const c=p.cycles.find(x=>x.id===CURC)||p.cycles[p.cycles.length-1]; if(c) CURC=c.id;
   const pos=poseidon(p);
   const f=(id,l,val,type="text",extra="")=>`<label class="f" for="f_${id}">${l}<input id="f_${id}" data-f="${id}" type="${type}" value="${esc(val??"")}" ${extra}></label>`;
-  return `${cardBarHTML("ivf",p.id)}${p.example?`<div class="callout warn"><p>Αυτό είναι <b>παράδειγμα</b> για επίδειξη.</p></div>`:""}
+  return `${cardBarHTML("ivf",p.id)}${typeof allergyBanner==="function"?allergyBanner("ivf",p.id):""}${p.example?`<div class="callout warn"><p>Αυτό είναι <b>παράδειγμα</b> για επίδειξη.</p></div>`:""}
   <h2 style="margin-top:0">Φάκελος: ${esc(p.code||"νέα ασθενής")}</h2>
   <div class="card"><h3>Στοιχεία ασθενούς</h3><div class="form">
    ${f("code","Κωδικός ασθενούς",p.code)}${f("age","Ηλικία",p.age,"number",'min="16" max="55"')}${f("bmi","ΔΜΣ (kg/m²)",p.bmi,"number",'step="0.1"')}
@@ -3186,14 +3217,14 @@ function vPreg(p){
     const ua=parseFloat(String(pv(p,"us.t3_ua")||"").replace(",",".")),mca=parseFloat(String(pv(p,"us.t3_mca")||"").replace(",","."));
     body=USS.map(([h,rows])=>`<div class="pg-box"><h3>${esc(h)}</h3><div class="pg-2c">${rows.map(([k,l,t])=>fld(p,"us."+k,l,t)).join("")}</div>${h.startsWith("Υπερηχογράφημα 3ου")?`<div class="pg-calc" id="pcpr">${ua&&mca?`CPR (MCA/UA) = <b>${(mca/ua).toFixed(2)}</b>`:"Το CPR υπολογίζεται αυτόματα από τα PI."}</div>`:""}</div>`).join("");
   }else if(pTab==="vis"){
-    const V=p.visits||[];const wpre=parseFloat((i.wpre||"").replace(",","."));
+    const V=p.visits||[];const wpre=parseFloat((i.wpre||"").replace(",","."));if(V.some(v=>!v.id)){V.forEach(v=>{if(!v.id)v.id=uid();});setTimeout(savePreg,0);}
     body=`<button class="btn pri big wide pg-addv" data-pvsheet>${pgSvg("plus",18)} Νέα επίσκεψη</button>
     <div class="pg-vis">${V.map((v,k)=>({v,k})).reverse().map(({v,k})=>{const g=gaAt(p,D0(v.d));const m=String(v.bp||"").match(/(\d{2,3})\s*\/\s*(\d{2,3})/);const bpc=m?(+m[1]>=160||+m[2]>=110?"bad":+m[1]>=140||+m[2]>=90?"warn":""):"";const wt=parseFloat(String(v.wt||"").replace(",","."));
-      return `<div class="pg-v"><div class="pg-vh"><b>${fmtD2(D0(v.d))}</b><span class="pg-ga">${g!=null&&g>=0?gaTxt(g)+" εβδ.":""}</span><button class="pg-x" data-pvdel="${k}" aria-label="Διαγραφή επίσκεψης">${pgSvg("x",14)}</button></div>
-      <div class="pg-vb">${v.bp?`<span class="pg-chip ${bpc}">ΑΠ ${esc(v.bp)}</span>`:""}${v.wt?`<span class="pg-chip">${esc(v.wt)} kg${wpre&&wt?` (${wt-wpre>=0?"+":""}${(wt-wpre).toFixed(1)})`:""}</span>`:""}${v.ur?`<span class="pg-chip">Ούρα: ${esc(v.ur)}</span>`:""}${v.fh?`<span class="pg-chip">ΚΕΠ: ${esc(v.fh)}</span>`:""}${v.lab?`<span class="pg-chip">${esc(v.lab)}</span>`:""}${v.us?`<span class="pg-chip">U/S: ${esc(v.us)}</span>`:""}</div>${v.n?`<p>${esc(v.n)}</p>`:""}</div>`}).join("")||`<p class="pg-note">Δεν υπάρχουν επισκέψεις ακόμα.</p>`}</div>`;
+      return `<div class="pg-v"><div class="pg-vh"><b>${fmtD2(D0(v.d))}</b><span class="pg-ga">${g!=null&&g>=0?gaTxt(g)+" εβδ.":""}</span><button class="pg-x pg-ed" data-pvedit="${k}" aria-label="Επεξεργασία επίσκεψης" title="Επεξεργασία">✎ Επεξεργασία</button><button class="pg-x" data-pvdel="${k}" aria-label="Διαγραφή επίσκεψης">${pgSvg("x",14)}</button></div>
+      <div class="pg-vb">${v.bp?`<span class="pg-chip ${bpc}">ΑΠ ${esc(v.bp)}</span>`:""}${v.wt?`<span class="pg-chip">${esc(v.wt)} kg${wpre&&wt?` (${wt-wpre>=0?"+":""}${(wt-wpre).toFixed(1)})`:""}</span>`:""}${v.ur?`<span class="pg-chip">Ούρα: ${esc(v.ur)}</span>`:""}${v.fh?`<span class="pg-chip">ΚΕΠ: ${esc(v.fh)}</span>`:""}${v.lab?`<span class="pg-chip">${esc(v.lab)}</span>`:""}${v.us?`<span class="pg-chip">U/S: ${esc(v.us)}</span>`:""}</div>${v.n?`<p>${esc(v.n)}</p>`:""}${vphHTML("preg",p.id,v.id)}</div>`}).join("")||`<p class="pg-note">Δεν υπάρχουν επισκέψεις ακόμα.</p>`}</div>`;
   }else if(pTab==="sum"){body=vSum(p)}
   return `<div class="pg-top">
-    <div class="pg-id"><span class="pg-av lg">${esc((i.name||"?").trim().slice(0,1).toUpperCase())}</span><div><h1>${esc(i.name||"Νέα έγκυος")}</h1><small>${i.amka?"ΑΜΚΑ "+esc(i.amka)+" · ":""}${i.phone?esc(i.phone):""}</small><span class="pg-saved" id="psaved">${pgSvg("check",12)} Αποθηκεύεται αυτόματα</span></div></div>
+    <div class="pg-id"><span class="pg-av lg">${esc((i.name||"?").trim().slice(0,1).toUpperCase())}</span><div><h1>${esc(i.name||"Νέα έγκυος")}</h1><small>${i.amka?"ΑΜΚΑ "+esc(i.amka)+" · ":""}${i.phone?esc(i.phone):""}</small>${typeof allergyBanner==="function"?allergyBanner("preg",p.id):""}<span class="pg-saved" id="psaved">${pgSvg("check",12)} Αποθηκεύεται αυτόματα</span></div></div>
     <div class="pg-kpi" id="pkpi"><div><small>Ηλικία κύησης</small><b>${ga!=null&&ga>=0&&ga<300?gaTxt(ga):"–"}</b></div><div><small>Πιθανή ημ. τοκετού</small><b>${fmtD2(d&&d.edd)}</b></div><div><small>Τρίμηνο</small><b>${ga==null||ga<0?"–":ga<98?"1ο":ga<196?"2ο":"3ο"}</b></div></div>
     ${d?`<div class="pg-bar"><span style="width:${Math.max(0,Math.min(100,(ga||0)/280*100))}%"></span><i style="left:${13.86/40*100}%"></i><i style="left:${28/40*100}%"></i></div><small class="pg-src">Χρονολόγηση από ${esc(d.src)}</small>`:""}
   </div>
@@ -3270,7 +3301,8 @@ function shLab(){const opts=LABS.flatMap(([h,rows])=>rows.map(([k,l])=>`<option 
   <button class="btn pri big wide" data-plsave>${pgSvg("check",18)} Αποθήκευση</button>`);
   const s=$("#nl_k");s.addEventListener("change",()=>{$("#nl_ow").hidden=s.value!=="_other"})}
 function shVisitGA(){const p=pById(pgRoute().slice(2)),d=($("#nv_d")||{}).value,i=$("#nv_ga");if(!p||!d||!i||i.dataset.touched)return;const g=gaAt(p,D0(d));i.value=g!=null&&g>=0?gaTxt(g):"";}
-function shVisit(){setTimeout(()=>{shVisitGA();const d=$("#nv_d"),i=$("#nv_ga");if(d)d.addEventListener("change",shVisitGA);if(i)i.addEventListener("input",()=>i.dataset.touched=1);},0);sheetOpen(`<h2>Νέα επίσκεψη</h2><div class="pg-vform">
+let PV_EDIT=null;
+function shVisit(k){PV_EDIT=(k===undefined||k===null)?null:+k;const p0=pById(pgRoute().slice(2)),ev=PV_EDIT!==null&&p0&&p0.visits?p0.visits[PV_EDIT]:null;setTimeout(()=>{if(ev){const u=ev.usd||{},set=(i,v)=>{const e=$("#"+i);if(e&&v!=null)e.value=v;};set("nv_d",ev.d);set("nv_bp",ev.bp);set("nv_wt",ev.wt);set("nv_ur",ev.ur);set("nv_fh",ev.fh);set("nv_lab",ev.lab);set("nv_n",ev.n);set("nv_kl",u.kl);set("nv_ga",u.ga);set("nv_efw",u.efw);set("nv_pl",u.pl);set("nv_cx",u.cx);set("nv_pres",u.pres);set("nv_us",ev.usd?(u.o||""):(ev.us||""));const g=$("#nv_ga");if(g)g.dataset.touched=1;}shVisitGA();const d=$("#nv_d"),i=$("#nv_ga");if(d)d.addEventListener("change",shVisitGA);if(i)i.addEventListener("input",()=>i.dataset.touched=1);},0);sheetOpen(`<h2>${ev?"Επεξεργασία επίσκεψης":"Νέα επίσκεψη"}</h2><div class="pg-vform">
   <label class="pf"><span>Ημερομηνία</span><input type="date" id="nv_d" value="${new Date().toISOString().slice(0,10)}"></label>
   <label class="pf"><span>ΑΠ (π.χ. 120/80)</span><input id="nv_bp" inputmode="numeric"></label>
   <label class="pf"><span>Βάρος (kg)</span><input id="nv_wt" inputmode="decimal"></label>
@@ -3287,7 +3319,7 @@ function shVisit(){setTimeout(()=>{shVisitGA();const d=$("#nv_d"),i=$("#nv_ga");
   </fieldset>
   <label class="pf"><span>Ht / Hb / PLT / WBC</span><input id="nv_lab"></label>
   <label class="pf wide"><span>Σημειώσεις / σχέδιο</span><textarea id="nv_n" rows="2"></textarea></label></div>
-  <button class="btn pri big wide" data-pvisit>${pgSvg("check",18)} Αποθήκευση επίσκεψης</button>`)}
+  <button class="btn pri big wide" data-pvisit>${pgSvg("check",18)} ${ev?"Αποθήκευση αλλαγών":"Αποθήκευση επίσκεψης"}</button>`)}
 function shMore(p){sheetOpen(`<h2>${esc(p.info.name||"Καρτέλα")}</h2>
   ${p.closed?`<button class="sh-it" data-preopen>${pgSvg("back",20)}<span><b>Επαναφορά στις ενεργές</b><small>Η κύηση συνεχίζεται</small></span></button>`:`<button class="sh-it" data-pclose>${pgSvg("check",20)}<span><b>Ολοκλήρωση / Αρχειοθέτηση</b><small>Τοκετός, απώλεια ή διακοπή παρακολούθησης· η καρτέλα κρατιέται στο Αρχείο</small></span></button>`}
   <button class="sh-it" data-pprint data-shclose>${pgSvg("print",20)}<span><b>Εκτύπωση σύνοψης</b><small>Συγκεντρωτική καρτέλα για τον φάκελο</small></span></button>
@@ -3306,7 +3338,7 @@ function pClick(e){
     const p=newPreg();p.info.name=n;p.info.phone=$("#np_t").value.trim();p.info.first=new Date().toISOString().slice(0,10);
     if(!$("#np_ga").hidden){const w=parseInt($("#np_w").value),d=parseInt($("#np_d").value)||0;if(w>=0){const l=new Date();l.setHours(12,0,0,0);l.setDate(l.getDate()-(w*7+d));p.info.lmp=l.toISOString().slice(0,10)}}else p.info.lmp=$("#np_lmp").value;
     if(typeof PG_PID!=="undefined"&&PG_PID){p.pid=PG_PID;PG_PID=null;}PREG.unshift(p);savePreg();sheetClose();pTab="ov";pgGo("k-"+p.id);toast("Η καρτέλα δημιουργήθηκε");return true}
-  if(e.target.closest("[data-pvsheet]")){shVisit();return true}
+  if(e.target.closest("[data-pvsheet]")){shVisit(null);return true}
   if(e.target.closest("[data-plsheet]")){shLab();return true}
   const lf=e.target.closest("[data-labf]");if(lf){labAll=lf.dataset.labf==="1";pgRender();return true}
   if(e.target.closest("[data-plsave]")){const p=pById(pgRoute().slice(2));const k=$("#nl_k").value,v=$("#nl_v").value.trim(),d=$("#nl_d").value;if(!v){toast("Γράψτε το αποτέλεσμα");$("#nl_v").focus();return true}
@@ -3326,7 +3358,8 @@ function pClick(e){
   const db=e.target.closest("[data-pdoneb]");if(db){const p=pById(pgRoute().slice(2));p.done[db.dataset.pdoneb]=true;savePreg();pgRender();toast("Σημειώθηκε ως έγινε");return true}
   
   const tb=e.target.closest("[data-ptab]");if(tb){pTab=tb.dataset.ptab;pgRender();return true}
-  const vs=e.target.closest("[data-pvisit]");if(vs){const p=pById(pgRoute().slice(2));const g=id=>($("#"+id)||{}).value||"";const usd={kl:g("nv_kl"),ga:g("nv_ga").trim(),efw:g("nv_efw").trim(),pl:g("nv_pl").trim(),cx:g("nv_cx").trim(),pres:g("nv_pres").trim()};const usx=[usd.kl&&"ΚΛ "+usd.kl.toLowerCase(),usd.ga&&"ΗΚ "+usd.ga,usd.efw&&"EFW "+usd.efw+" g",usd.pl&&"Πλακούντας "+usd.pl.toLowerCase(),usd.cx&&"Τράχηλος "+usd.cx+" mm",usd.pres&&"Προβολή "+usd.pres.toLowerCase(),g("nv_us").trim()].filter(Boolean).join(", ");const v={d:g("nv_d"),bp:g("nv_bp"),wt:g("nv_wt"),ur:g("nv_ur"),fh:g("nv_fh"),lab:g("nv_lab"),us:usx,n:g("nv_n")};if(Object.values(usd).some(Boolean))v.usd=usd;if(!Object.values(v).slice(1).some(Boolean)){toast("Συμπληρώστε τουλάχιστον ένα πεδίο");return true}p.visits=(p.visits||[]).concat([v]).sort((a,b)=>(a.d||"").localeCompare(b.d||""));savePreg();sheetClose();pgRender();toast("Η επίσκεψη αποθηκεύτηκε");return true}
+  const vs=e.target.closest("[data-pvisit]");if(vs){const p=pById(pgRoute().slice(2));const g=id=>($("#"+id)||{}).value||"";const usd={kl:g("nv_kl"),ga:g("nv_ga").trim(),efw:g("nv_efw").trim(),pl:g("nv_pl").trim(),cx:g("nv_cx").trim(),pres:g("nv_pres").trim(),o:g("nv_us").trim()};const usx=[usd.kl&&"ΚΛ "+usd.kl.toLowerCase(),usd.ga&&"ΗΚ "+usd.ga,usd.efw&&"EFW "+usd.efw+" g",usd.pl&&"Πλακούντας "+usd.pl.toLowerCase(),usd.cx&&"Τράχηλος "+usd.cx+" mm",usd.pres&&"Προβολή "+usd.pres.toLowerCase(),g("nv_us").trim()].filter(Boolean).join(", ");const v={d:g("nv_d"),bp:g("nv_bp"),wt:g("nv_wt"),ur:g("nv_ur"),fh:g("nv_fh"),lab:g("nv_lab"),us:usx,n:g("nv_n")};if(Object.values(usd).some(Boolean))v.usd=usd;if(!Object.values(v).slice(1).some(Boolean)){toast("Συμπληρώστε τουλάχιστον ένα πεδίο");return true}const old=PV_EDIT!==null&&p.visits?p.visits[PV_EDIT]:null;if(old){Object.keys(v).forEach(k=>old[k]=v[k]);if(!v.usd)delete old.usd;if(!old.id)old.id=uid();p.visits.sort((a,b)=>(a.d||"").localeCompare(b.d||""));}else{v.id=uid();p.visits=(p.visits||[]).concat([v]).sort((a,b)=>(a.d||"").localeCompare(b.d||""));}const was=!!old;PV_EDIT=null;savePreg();sheetClose();pgRender();toast(was?"Οι αλλαγές αποθηκεύτηκαν":"Η επίσκεψη αποθηκεύτηκε");return true}
+  const ve=e.target.closest("[data-pvedit]");if(ve){shVisit(+ve.dataset.pvedit);return true}
   const vd=e.target.closest("[data-pvdel]");if(vd){const p=pById(pgRoute().slice(2));p.visits.splice(+vd.dataset.pvdel,1);savePreg();pgRender();return true}
   const ex=e.target.closest("[data-pexp]");if(ex){const id=ex.dataset.pexp;if(id){const p=pById(id);pDownload(p,`kartela-${(p.info.name||"egkyos").replace(/\s+/g,"_")}.json`)}else pDownload(PREG,`karteles-egkyon-${new Date().toISOString().slice(0,10)}.json`);return true}
   const pr=e.target.closest("[data-pprint]");if(pr){if(pgRoute().startsWith("k-")&&pTab!=="sum"){pTab="sum";sheetClose();pgRender();setTimeout(()=>window.print(),350)}else{sheetClose();window.print()}return true}
@@ -3378,7 +3411,7 @@ function pageGyn(id){
   const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:56px">${esc(v??"")}</textarea></label>`;
   const vs=[...(p.visits||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
   return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
-  <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>
+  <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
   <h3>Ειδοποιήσεις</h3>
@@ -3386,7 +3419,7 @@ function pageGyn(id){
   <p class="small muted">Τα διαστήματα προληπτικού ελέγχου είναι ενδεικτικά (Εθνικό Πρόγραμμα «Προλαμβάνω»). Υποστήριξη απόφασης, όχι οδηγία.</p>
   <h3>Επισκέψεις</h3>
   <div class="tblwrap"><table><thead><tr><th>Ημ/νία</th><th>Αιτία</th><th>Ευρήματα</th><th>Διάγνωση</th><th>Αγωγή / σχέδιο</th><th>Επανεξέταση</th><th></th></tr></thead><tbody>
-  ${vs.map(v=>`<tr><td class="mono">${gyFmtD(v.d)}</td><td>${esc(v.reason||"")}</td><td class="small">${esc(v.exam||"")}${v.us?`<div class="muted">ΥΗΓ: ${esc(v.us)}</div>`:""}</td><td>${esc(v.dx||"")}</td><td class="small">${esc(v.plan||"")}</td><td class="mono">${gyFmtD(v.next)}</td><td><button class="btn sm" data-gyv="${v.id}">Επεξ.</button></td></tr>`).join("")||`<tr><td colspan="7" class="muted">Καμία επίσκεψη.</td></tr>`}
+  ${vs.map(v=>`<tr><td class="mono">${gyFmtD(v.d)}</td><td>${esc(v.reason||"")}</td><td class="small">${esc(v.exam||"")}${v.us?`<div class="muted">ΥΗΓ: ${esc(v.us)}</div>`:""}</td><td>${esc(v.dx||"")}</td><td class="small">${esc(v.plan||"")}</td><td class="mono">${gyFmtD(v.next)}</td><td><button class="btn sm" data-gyv="${v.id}">Επεξ.</button></td></tr><tr class="vphrow"><td colspan="7">${vphHTML("gyn",p.id,v.id)}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">Καμία επίσκεψη.</td></tr>`}
   </tbody></table></div>
   <div class="card"><h3>Στοιχεία</h3><div class="form">
    ${F("info.name","Ονοματεπώνυμο ή κωδικός",i.name)}${F("info.dob","Ημερομηνία γέννησης",i.dob,"date")}${F("info.amka","ΑΜΚΑ",i.amka)}${F("info.phone","Τηλέφωνο",i.phone,"tel")}
@@ -3936,6 +3969,15 @@ function delCardDlg(t,id){
   };
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-cbdel]");if(!b)return;e.preventDefault();e.stopPropagation();const [t,id]=b.dataset.cbdel.split(":");delCardDlg(t,id);},true);
+
+/* Allergy banner shown at the top of every card of the patient */
+function allergyNone(s){s=(s||"").trim().toLowerCase().replace(/[.\s]+$/,"");return !s||/^(όχι|οχι|no|none|nkda|καμία|καμια|κανένα|κανενα|καμμία|-|–|δεν|δεν αναφέρει|δεν αναφερει|ουδεμία|ουδεμια|α\/α|ακα)$/.test(s);}
+function allergyText(t,id){
+  const r=recFind(t,id);if(!r)return "";let L=[r];try{L=recsOfPerson(pidOf(r)).map(x=>x.r);}catch(e){}
+  const out=[];L.forEach(x=>{[x.hist&&x.hist.allergy,x.allergy,x.info&&x.info.allergy].forEach(a=>{if(a&&!allergyNone(a)&&!out.some(o=>o.toLowerCase()===String(a).trim().toLowerCase()))out.push(String(a).trim());});});
+  return out.join(" · ");
+}
+function allergyBanner(t,id){const a=allergyText(t,id);return a?`<div class="allerg" role="alert"><b>⚠ Αλλεργίες:</b> ${esc(a)}</div>`:"";}
 /* ================= ΕΚΚΙΝΗΣΗ ================= */
 loadLocal();
 if(APP==="patients"){renderAcct();initFirebase();}
@@ -3952,7 +3994,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1795970409";
+const BUILD="1796124971";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
