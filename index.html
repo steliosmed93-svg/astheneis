@@ -3166,8 +3166,9 @@ function pStatus(p,it,ga){
   const w=ga/7;if(w<it[3])return "wait";if(w<=it[4]+0.15)return "now";return "late";
 }
 const LABS=[
- ["Αρχικές εξετάσεις",[["blood","Ομάδα αίματος"],["rh","Rh"],["coombs","Έμμεσος Coombs"],["hb","Hb (g/dl)"],["hbel","Ηλεκτροφόρηση Hb (HbA / HbA2 / HbF)"],["sickle","Τεστ δρεπάνωσης"],["ferr","Φερριτίνη"],["b12","B12"],["vitd","25-OH βιταμίνη D"],["hba1c","HbA1c"],["cf","ΔF508 (κυστική ίνωση)"],["tsh","TSH"],["ft4","FT4"],["ft3","FT3"],["urine","Γενική ούρων"],["ucult","Καλλιέργεια ούρων"],["pap","Τελευταίο τεστ Παπανικολάου"]]],
+ ["Αρχικές εξετάσεις",[["blood","Ομάδα αίματος"],["rh","Rh"],["coombs","Έμμεσος Coombs"],["hb","Hb (g/dl)"],["hct","Ht / αιματοκρίτης (%)"],["hbel","Ηλεκτροφόρηση Hb (HbA / HbA2 / HbF)"],["sickle","Τεστ δρεπάνωσης"],["ferr","Φερριτίνη"],["b12","B12"],["vitd","25-OH βιταμίνη D"],["hba1c","HbA1c"],["glu","Γλυκόζη νηστείας (mg/dl)"],["urea","Ουρία (mg/dl)"],["uric","Ουρικό οξύ (mg/dl)"],["creat","Κρεατινίνη (mg/dl)"],["cf","ΔF508 (κυστική ίνωση)"],["tsh","TSH"],["ft4","FT4"],["ft3","FT3"],["urine","Γενική ούρων"],["ucult","Καλλιέργεια ούρων"],["pap","Τελευταίο τεστ Παπανικολάου"]]],
  ["Ορολογικός έλεγχος",[["hbsag","HBsAg"],["hcv","HCV"],["hiv","HIV"],["syph","Σύφιλη"],["rub","Ερυθρά IgG"],["cmvg","CMV IgG"],["cmvm","CMV IgM"],["toxog","Τοξόπλασμα IgG"],["toxom","Τοξόπλασμα IgM"]]],
+ ["Ηπατικά ένζυμα και χολικά οξέα (όταν χρειαστούν)",[["ast","AST / SGOT (U/L)"],["alt","ALT / SGPT (U/L)"],["ggt","γ-GT (U/L)"],["alp","ALP (U/L)"],["ldh","LDH (U/L)"],["bilt","Ολική χολερυθρίνη (mg/dl)"],["bild","Άμεση χολερυθρίνη (mg/dl)"],["bile","Χολικά οξέα ορού (μmol/L)"],["plt","PLT / αιμοπετάλια (×10³/μL)"]]],
  ["Κατά την κύηση",[["ogtt0","OGTT 75 g · νηστείας (όριο 92)"],["ogtt1","OGTT · 1 ώρα (όριο 180)"],["ogtt2","OGTT · 2 ώρες (όριο 153)"],["sflt","sFlt-1/PlGF (24–26 εβδ.)"],["gbs","Καλλιέργεια GBS (35–37 εβδ.)"]]]
 ];
 const USS=[
@@ -4016,7 +4017,7 @@ $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
 route();
 /* έλεγχος νέας έκδοσης */
-const BUILD="1796128088";
+const BUILD="1796129392";
 async function checkUpdate(){try{const r=await fetch(location.pathname+"?u="+Date.now(),{cache:"no-store"});const h=await r.text();const m=h.match(/const BUILD="(\d+)"/);if(m&&m[1]!==BUILD&&!$("#updBar")){const d=document.createElement("div");d.id="updBar";d.style.cssText="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;background:var(--accent);color:#fff;padding:10px 14px;border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:14px";d.innerHTML='Υπάρχει νέα έκδοση <button class="btn sm" onclick="location.reload()">Ανανέωση</button>';document.body.appendChild(d);}}catch(e){}}
 setTimeout(checkUpdate,3000);setInterval(checkUpdate,10*60*1000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate();});
 (function(){let opened=[];window.addEventListener("beforeprint",()=>{opened=[...document.querySelectorAll("#view details:not([open])")];opened.forEach(d=>d.open=true);});
