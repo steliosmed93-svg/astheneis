@@ -3566,55 +3566,92 @@ function pageGyn(id){
   </section>
   <div class="row" style="margin-top:18px"><button class="btn danger" id="gyDel">Διαγραφή καρτέλας</button></div></div>`;
 }
-/* ---- Εκτύπωση ολόκληρης γυναικολογικής καρτέλας (όλες οι ενότητες, μόνο συμπληρωμένα πεδία) ---- */
+/* ---- Εκτύπωση γυναικολογικής καρτέλας: επαγγελματική ιατρική αναφορά από τα δεδομένα ---- */
 function gyPrintAll(id){
-  const src=document.querySelector(".gyw");if(!src)return;const p=gyById(id)||{};
-  const cl=src.cloneNode(true);
-  const fmt=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("/"):v;
-  const oc=[...src.querySelectorAll("input,select,textarea")],cc=[...cl.querySelectorAll("input,select,textarea")];
-  cc.forEach((c,i)=>{const o=oc[i];if(!o)return;let v="";
-    if(o.type==="checkbox"||o.type==="radio"){v=o.checked?"☑":"☐";}
-    else if(o.tagName==="SELECT"){v=o.selectedIndex>=0&&o.value?o.options[o.selectedIndex].text:"";}
-    else if(o.type==="file"||o.type==="hidden"){c.remove();return}
-    else v=fmt((o.value||"").trim());
-    const sp=document.createElement("span");sp.className="pv"+(v?"":" pv0");sp.textContent=v;if(o.tagName==="TEXTAREA")sp.style.whiteSpace="pre-wrap";c.replaceWith(sp);});
-  /* επιλογές Ναι/Όχι */
-  cl.querySelectorAll(".seg").forEach(sg=>{const on=sg.querySelector("button.on");const sp=document.createElement("b");sp.className="pv"+(on?"":" pv0");sp.textContent=on?on.textContent:"";sg.replaceWith(sp);});
-  /* αφαίρεση στοιχείων ελέγχου και φορμών */
-  cl.querySelectorAll(".plnform,[data-plnnew],.gy-tabs,#gyDel,.exadd,.phbtns,.noprint").forEach(x=>{const r=x.closest(".row")&&x.matches("[data-plnnew]")?x.closest(".row"):x;r.remove();});
-  cl.querySelectorAll("button,a.btn").forEach(b=>b.remove());
-  const fl=cl.querySelector("p.small a[href='#tracker']");if(fl)fl.closest("p").remove();
-  /* κενά πεδία έξω */
-  cl.querySelectorAll("label").forEach(l=>{const v=l.querySelectorAll(".pv");if(v.length&&[...v].every(x=>x.classList.contains("pv0")))l.remove();});
-  cl.querySelectorAll(".yn,.secn").forEach(y=>{const v=y.querySelectorAll(".pv");if(!v.length||[...v].every(x=>x.classList.contains("pv0")))y.remove();});
-  cl.querySelectorAll(".pv0").forEach(x=>x.remove());
-  /* βοηθητικά κείμενα, άδειες γραμμές/πίνακες/κάρτες */
-  const keep=cl.querySelector("p.muted.small");if(keep)keep.classList.add("prkeep");
-  cl.querySelectorAll("p.muted,p.small.muted,.callout.info,.exhelp").forEach(x=>{if(!x.classList.contains("prkeep")&&!x.closest("td"))x.remove();});
-  cl.querySelectorAll(".nvq").forEach(x=>x.remove());
-  {const h1=cl.querySelector("h1");const r=h1&&h1.closest(".row");if(r){const m=r.nextElementSibling&&r.nextElementSibling.matches("p.muted")?r.nextElementSibling:null;if(m)cl.prepend(m);cl.prepend(r);}}
-  cl.querySelectorAll(".cardbar").forEach(x=>{const w=x.querySelector(".cbw");if(!w||!w.textContent.trim())x.remove();else{const l=x.querySelector(".muted");if(l)l.classList.remove("muted");}});
-  cl.querySelectorAll("tr.vphrow").forEach(r=>{if(!r.querySelector("img"))r.remove();});
-  cl.querySelectorAll("tbody tr").forEach(r=>{const c=[...r.children];if(c.length>1&&c.slice(1).every(td=>!td.textContent.trim()&&!td.querySelector("img")))r.remove();});
-  cl.querySelectorAll("table").forEach(t=>{const tb=t.tBodies[0];if(tb&&!tb.rows.length){const w=t.closest(".tblwrap")||t;w.remove();}});
-  for(let k=0;k<2;k++)cl.querySelectorAll(".card,details").forEach(c=>{const t=[...c.childNodes].filter(x=>!(x.nodeType===1&&/^(H\d|SUMMARY)$/.test(x.tagName))).map(x=>x.textContent).join("").replace(/\s+/g,"");if(!t&&!c.querySelector("img"))c.remove();});
-  cl.querySelectorAll("details").forEach(d=>{d.open=true;const body=[...d.children].filter(x=>x.tagName!=="SUMMARY");if(!body.some(x=>x.textContent.trim()||x.querySelector("img,svg")))d.remove();});
-  /* ενότητες με τίτλο */
-  const names={ex:"Εξετάσεις",vis:"Επισκέψεις",hist:"Ιστορικό & έλεγχος",info:"Στοιχεία",ph:"Φωτογραφίες",al:"Ειδοποιήσεις"};
-  cl.querySelectorAll("[data-gysec]").forEach(sx=>{sx.hidden=false;sx.removeAttribute("hidden");if(!sx.textContent.trim()&&!sx.querySelector("img")){sx.remove();return}const h=document.createElement("h2");h.className="prsec";h.textContent=names[sx.dataset.gysec]||"";sx.prepend(h);const h3=sx.querySelector(":scope > h3");if(h3&&h3.textContent.trim()===h.textContent)h3.remove();});
-  const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
-  const d=new Date(),today=String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
-  const html=`<!doctype html><html lang="el"><head><meta charset="utf-8"><title>Γυναικολογική καρτέλα · ${esc((p.info||{}).name||"")}</title><style>${css}
-   html,body{background:#fff!important;color:#000}body{padding:14mm;font-size:10.5pt;line-height:1.45}
-   .prsec{font-size:15pt;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid #c95a7a;break-after:avoid}
-   .pv{font-weight:600}label.f{display:block;margin:2px 0}label.f .pv{margin-left:6px}
-   .form{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}.form .wide{grid-column:1/-1}
-   .yn{display:flex;gap:8px;margin:2px 0}.yn .ynl:after{content:":"}
-   .card{border:1px solid #ddd;border-radius:8px;padding:10px 12px;margin:0 0 10px;break-inside:auto}tr,.yn,label.f{break-inside:avoid}
-   details>summary{font-weight:700;list-style:none;margin:8px 0 4px}details>summary::-webkit-details-marker{display:none}
-   table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e5e5e5;padding:4px 6px;text-align:left;vertical-align:top}
-   img{max-width:45%;max-height:220px}.prhead{display:flex;justify-content:space-between;font-size:9pt;color:#555;border-bottom:1px solid #ccc;margin-bottom:10px;padding-bottom:4px}
-   @page{size:A4;margin:10mm}@media print{body{padding:0}}</style></head><body><div class="prhead"><span>Γυναικολογική καρτέλα</span><span>Εκτύπωση ${today}</span></div>${cl.outerHTML}</body></html>`;
+  const p=gyById(id);if(!p)return;const i=p.info||{},age=gyAge(p),E=esc,D=gyFmtD;
+  const nl=x=>E(x||"").replace(/\n/g,"<br>");
+  const now=new Date(),today=String(now.getDate()).padStart(2,"0")+"/"+String(now.getMonth()+1).padStart(2,"0")+"/"+now.getFullYear();
+  const sec=(t,body)=>body?`<section class="s"><h2>${t}</h2>${body}</section>`:"";
+  const kv=rows=>{rows=rows.filter(r=>r&&r[1]!==""&&r[1]!=null);return rows.length?`<table class="kv">${rows.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>`:"";};
+  const val=el=>{if(!el)return "";if(el.type==="checkbox")return el.checked?"Ναι":"";if(el.tagName==="SELECT")return el.value?el.options[el.selectedIndex].text:"";const v=(el.value||"").trim();return /^\d{4}-\d{2}-\d{2}$/.test(v)?D(v):v;};
+  const live=document.querySelector(".gyw");
+  /* 1. Στοιχεία */
+  const allerg=typeof allergyText==="function"?allergyText("gyn",p.id):"";
+  const info=kv([["Ονοματεπώνυμο",E(i.name||"")],["Ημερομηνία γέννησης",i.dob?D(i.dob)+(age!==null?` (${age} ετών)`:""):""],["ΑΜΚΑ",E(i.amka||"")],["Τηλέφωνο",E(i.phone||"")],["Αλλεργίες",allerg?`<b class="red">${E(allerg)}</b>`:""],["Σημειώσεις",nl(i.notes)]]);
+  /* 2. Πλάνο */
+  const P=p.plan||{},lg=[...(P.log||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const steps=(P.steps||[]).filter(x=>!x.done);
+  const plan=(lg.length?`<table class="grid"><thead><tr><th style="width:84px">Ημερομηνία</th><th>Ενέργειες</th><th>Συνταγογράφηση</th></tr></thead><tbody>${lg.map(x=>`<tr><td class="nw">${D(x.d)}</td><td>${nl(x.did)}</td><td>${nl(x.rx)}</td></tr>`).join("")}</tbody></table>`:"")
+   +(steps.length?`<h3>Εκκρεμότητες</h3><ul class="steps">${steps.map(x=>`<li>${E(x.t)}${x.d?` <span class="mut">(έως ${D(x.d)})</span>`:""}</li>`).join("")}</ul>`:"");
+  const nv=p.nextv||{};const next=nv.d?`<p class="next"><b>Επόμενη επίσκεψη:</b> ${D(nv.d)}${nv.tm?" "+E(nv.tm):""}${nv.why?" · "+E(nv.why):""}</p>`:"";
+  /* 3. Επισκέψεις */
+  const vs=[...(p.visits||[])].filter(v=>v.reason||v.exam||v.us||v.dx||v.plan||v.next).sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const vis=vs.length?`<table class="grid"><thead><tr><th style="width:84px">Ημερομηνία</th><th>Αιτία</th><th>Ευρήματα</th><th>Διάγνωση</th><th>Αγωγή / σχέδιο</th><th style="width:84px">Επανεξέταση</th></tr></thead><tbody>${vs.map(v=>`<tr><td class="nw">${D(v.d)}</td><td>${nl(v.reason)}</td><td>${nl(v.exam)}${v.us?`<div><i>ΥΗΓ:</i> ${nl(v.us)}</div>`:""}</td><td>${nl(v.dx)}</td><td>${nl(v.plan)}</td><td class="nw">${D(v.next)}</td></tr>`).join("")}</tbody></table>`:"";
+  /* 4. Εξετάσεις */
+  const exT=L=>{const rows=[];[...(L||[])].sort((a,b)=>(a.cat||"").localeCompare(b.cat||"")||a.name.localeCompare(b.name)).forEach(x=>{const en=[...(x.entries||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));en.forEach((e,j)=>rows.push(`<tr>${j===0?`<td rowspan="${en.length}" class="exn">${E(x.name)}</td>`:""}<td class="nw">${D(e.d)}</td><td class="v">${E(e.v||"")}</td><td class="mut">${E(e.n||"")}</td></tr>`));});
+    return rows.length?`<table class="grid"><thead><tr><th>Εξέταση</th><th style="width:84px">Ημερομηνία</th><th>Αποτέλεσμα</th><th>Σημείωση</th></tr></thead><tbody>${rows.join("")}</tbody></table>`:"";};
+  const ex=exT(p.exams);
+  /* 5. Σύζυγος */
+  const pt=p.partner||{};let ptn="";
+  {const sm=(pt.semen||[]).map(semCalc).sort((a,b)=>(b.d||"").localeCompare(a.d||"")).slice(0,4);
+   let semT="";if(sm.length){const rows=SEM_ROWS.filter(([k])=>sm.some(x=>x[k]!==""&&x[k]!=null));
+     semT=`<h3>Σπερμοδιάγραμμα <span class="mut">(όρια αναφοράς WHO 2021)</span></h3><table class="grid sem"><thead><tr><th>Παράμετρος</th>${sm.map(x=>`<th class="c">${D(x.d)}${x.lab?`<div class="mut">${E(x.lab)}</div>`:""}</th>`).join("")}<th>Όριο WHO</th></tr></thead><tbody>${rows.map(([k,l,u,ref,low])=>`<tr><td>${l}${u?` <span class="mut">(${u})</span>`:""}</td>${sm.map(x=>{const v=x[k],n=semNum(v);const bad=n!=null&&low&&low(n);return `<td class="c${bad?" red":""}">${v===""||v==null?"–":E(semFmt(v))+(bad?" ↓":"")}</td>`}).join("")}<td class="mut">${ref||""}</td></tr>`).join("")}</tbody></table>${sm.some(x=>x.notes)?`<p class="mut">${sm.filter(x=>x.notes).map(x=>D(x.d)+": "+E(x.notes)).join("<br>")}</p>`:""}`;}
+   const pex=exT(pt.exams);
+   const pinfo=kv([["Ονοματεπώνυμο",E(pt.name||"")],["Ημερομηνία γέννησης",pt.dob?D(pt.dob):""],["ΑΜΚΑ",E(pt.amka||"")],["Τηλέφωνο",E(pt.phone||"")],["Σημειώσεις",nl(pt.notes)]]);
+   if(pinfo||semT||pex)ptn=pinfo+semT+(pex?`<h3>Εργαστηριακές εξετάσεις</h3>${pex}`:"");}
+  /* 6. Ιστορικό (από τα πεδία της φόρμας) */
+  let hist="";
+  if(live){live.querySelectorAll('[data-gysec="hist"] .rh details').forEach(d=>{const rows=[];
+    d.querySelectorAll("label.f").forEach(l=>{const c=l.querySelector("input,select,textarea");const v=val(c);if(v&&!(c.disabled&&/από ημ\./.test(v)))rows.push([E(l.childNodes[0].textContent.trim()),nl(v)]);});
+    d.querySelectorAll(".yn").forEach(y=>{const on=y.querySelector(".seg button.on");const n=y.querySelector("textarea");const nv=val(n);if(on||nv)rows.push([E(y.querySelector(".ynl").textContent.trim()),(on?`<b>${E(on.textContent)}</b>`:"")+(nv?(on?" · ":"")+nl(nv):"")]);});
+    d.querySelectorAll("table").forEach(t=>{const tr=[...t.tBodies[0]?.rows||[]].map(r=>[...r.cells].map(c=>{const f=c.querySelector("input,select,textarea");return f?val(f):c.querySelector("button")?"":c.textContent.trim()})).filter(c=>c.slice(1).some(Boolean));if(tr.length){const hd=[...t.tHead.rows[0].cells].map(c=>c.textContent.trim());rows.push(["__t",`<table class="grid"><thead><tr>${hd.filter(Boolean).map(h=>`<th>${E(h)}</th>`).join("")}</tr></thead><tbody>${tr.map(r=>`<tr>${r.slice(0,hd.filter(Boolean).length).map(c=>`<td>${E(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`]);}});
+    const sn=d.querySelector(".secn textarea");if(val(sn))rows.push(["Σημείωση",nl(val(sn))]);
+    if(rows.length)hist+=`<h3>${E(d.querySelector("summary").textContent.trim())}</h3>`+rows.map(r=>r[0]==="__t"?r[1]:"").join("")+kv(rows.filter(r=>r[0]!=="__t"));});}
+  /* 7. Διαγνωστική εκτίμηση */
+  let crit="";if(live){const cs=[...live.querySelectorAll(".crsum .crchip")].map(a=>a.textContent.split(":")).filter(x=>x[1]&&!/Ελλιπή/.test(x[1]));if(cs.length)crit=kv(cs.map(([k,v])=>[E(k.trim()),E(v.trim())]));}
+  /* 8. Ειδοποιήσεις */
+  const al=gyAlerts(p);const alr=al.length?`<ul class="steps">${al.map(([k,t,d])=>`<li><b>${E(t)}</b>${d?` <span class="mut">· ${E(d)}</span>`:""}</li>`).join("")}</ul>`:"";
+  /* 9. Εικόνες */
+  const ph=(p.photos||[]).filter(x=>x.thumb);const phs=ph.length?`<div class="ph">${ph.map(x=>`<figure><img src="${x.thumb}"><figcaption>${D(x.d)} · ${E(x.type||"")}${x.cap?" · "+E(x.cap):""}</figcaption></figure>`).join("")}</div>`:"";
+  const ttl=`Γυναικολογικός φάκελος${i.name?" · "+E(i.name):""}`;
+  const html=`<!doctype html><html lang="el"><head><meta charset="utf-8"><title>${ttl}</title><style>
+  @page{size:A4;margin:16mm 15mm 18mm;@bottom-left{content:"${E(i.name||"")} · Εκτύπωση ${today}";font:8pt Helvetica,Arial,sans-serif;color:#777}@bottom-right{content:"Σελίδα " counter(page) " από " counter(pages);font:8pt Helvetica,Arial,sans-serif;color:#777}}
+  *{box-sizing:border-box}html,body{margin:0;background:#fff;color:#1a1a1a}
+  body{font:9.6pt/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif}
+  header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1f3a5f;padding-bottom:8px;margin-bottom:14px}
+  header .t{font-size:8pt;letter-spacing:.14em;text-transform:uppercase;color:#1f3a5f;font-weight:700}
+  header h1{margin:3px 0 0;font-size:17pt;font-weight:700;color:#111}
+  header .m{text-align:right;font-size:8.5pt;color:#444;line-height:1.5}
+  .allerg{border:1.2px solid #b42318;color:#b42318;padding:6px 10px;margin:0 0 12px;font-weight:700}
+  section.s{margin:0 0 14px}
+  h2{font-size:10pt;text-transform:uppercase;letter-spacing:.08em;color:#1f3a5f;margin:0 0 6px;padding:0 0 3px;border-bottom:.8px solid #9fb0c4;break-after:avoid}
+  h3{font-size:9.6pt;margin:10px 0 4px;color:#222;break-after:avoid}
+  table{width:100%;border-collapse:collapse;margin:0 0 6px}
+  table.kv th{width:34%;text-align:left;font-weight:500;color:#555;padding:3px 8px 3px 0;vertical-align:top;border-bottom:.5px solid #e3e3e3}
+  table.kv td{padding:3px 0;border-bottom:.5px solid #e3e3e3;vertical-align:top}
+  table.grid th{background:#eef2f7;color:#1f3a5f;text-align:left;font-weight:700;font-size:8.4pt;padding:4px 6px;border-bottom:.8px solid #9fb0c4}
+  table.grid td{padding:4px 6px;border-bottom:.5px solid #dcdcdc;vertical-align:top}
+  table.grid tr{break-inside:avoid}.c{text-align:center}.nw{white-space:nowrap}.exn{font-weight:600}.v{font-weight:600}
+  .mut{color:#6b6b6b;font-weight:400}.red{color:#b42318;font-weight:700}
+  ul.steps{margin:2px 0 0;padding-left:18px}ul.steps li{margin:2px 0}
+  .next{margin:8px 0 0;padding:6px 10px;background:#f4f6f9;border-left:3px solid #1f3a5f}
+  .ph{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}figure{margin:0;break-inside:avoid}figure img{width:100%;height:auto;border:.5px solid #ccc}figcaption{font-size:7.8pt;color:#555;margin-top:2px}
+  .sign{margin-top:28px;display:flex;justify-content:flex-end;break-inside:avoid}.sign div{width:60mm;border-top:.8px solid #333;padding-top:4px;text-align:center;font-size:8.5pt;color:#444}
+  .scr{max-width:190mm;margin:0 auto}@media screen{body{padding:20px}}
+  </style></head><body><div class="scr">
+  <header><div><div class="t">Γυναικολογικός φάκελος</div><h1>${E(i.name||"Ασθενής")}</h1></div><div class="m">${i.dob?`Γέννηση: ${D(i.dob)}${age!==null?` (${age} ετών)`:""}<br>`:""}${i.amka?`ΑΜΚΑ: ${E(i.amka)}<br>`:""}Ημ. εκτύπωσης: ${today}</div></header>
+  ${allerg?`<div class="allerg">⚠ Αλλεργίες: ${E(allerg)}</div>`:""}
+  ${sec("Στοιχεία ασθενούς",info)}
+  ${sec("Πλάνο και θεραπευτικές ενέργειες",plan+next)}
+  ${sec("Επισκέψεις",vis)}
+  ${sec("Εργαστηριακές εξετάσεις",ex)}
+  ${sec("Σύζυγος / σύντροφος",ptn)}
+  ${sec("Ιστορικό",hist)}
+  ${sec("Διαγνωστική εκτίμηση",crit)}
+  ${sec("Προληπτικός έλεγχος και υπενθυμίσεις",alr)}
+  ${sec("Εικόνες",phs)}
+  <div class="sign"><div>Ο θεράπων ιατρός</div></div>
+  </div></body></html>`;
   let fr=document.getElementById("gyPrFrame");if(fr)fr.remove();
   fr=document.createElement("iframe");fr.id="gyPrFrame";fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
   const w=fr.contentWindow;w.document.open();w.document.write(html);w.document.close();
