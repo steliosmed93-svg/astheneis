@@ -494,6 +494,13 @@ details.acc summary{cursor:pointer;padding:11px 0;font-weight:600}
 .pgw .pg-next.ok{background:var(--oksoft)!important}
 .pgsh .pg-usf{border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;margin:4px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}.pgsh .pg-usf legend{font-weight:700;font-size:13px;padding:0 4px;color:var(--accent)}.pgsh .pg-usf .wide{grid-column:1/-1}.pgsh .pg-usf select{width:100%}
 
+@media print{.gy-tab[hidden]{display:block!important}.gy-tabs{display:none!important}}
+.gy-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:14px 0;position:sticky;top:62px;z-index:6;backdrop-filter:blur(10px)}
+.gy-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:13.5px;font-weight:600;border:0;background:none;padding:10px 6px;border-radius:8px;cursor:pointer;color:var(--muted);text-align:center;line-height:1.15}
+.gy-tabs button.on{background:var(--surface);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.gy-tabs button i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;line-height:18px;border-radius:99px;background:var(--accsoft);color:var(--acc);padding:0 5px}
+@media(max-width:560px){.gy-tabs button span{font-size:12px}}
+.semt th,.semt td{padding:6px 8px}
 </style>
 <style id="patpal">
 :root{--ink:#2A2450;--ink-2:#4E4878;--ink-3:#736E93;--paper:#F8F7FF;--card:#ffffff;--line:#E3DFFB;--tint:#F1EEFF;--accent:#5B4BD6;--accent-soft:#ECE8FF;--teal:#9A6A00;--teal-soft:#FFF4D6;--ok:#2d7a46;--ok-soft:#e5f3e9;--warn:#a46200;--warn-soft:#fbf0dc;--crit:#b3261e;--crit-soft:#fbe7e5;color-scheme:light}
@@ -1903,15 +1910,66 @@ document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest
   if(b.hasAttribute("data-plndel")){P.steps.splice(+b.dataset.plndel,1);save();planRerender(w);return}
   if(b.hasAttribute("data-plndone")){const x=P.steps[+b.dataset.plndone];if(x){x.done=b.checked;save();planRerender(w)}return}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.hasAttribute&&e.target.hasAttribute("data-plnnew")){e.preventDefault();const w=e.target.closest("[data-pln]");w&&w.querySelector("[data-plnadd]").click();}});
+/* ---- Σπερμοδιάγραμμα με δομημένες τιμές και όρια WHO 2021 (κατώτερα όρια αναφοράς, 5η εκατοστιαία θέση) ---- */
+const SEM_ROWS=[
+ ["abst","Ημέρες αποχής","ημέρες","2-7",v=>v<2||v>7],
+ ["vol","Όγκος","mL","≥ 1,4",v=>v<1.4],
+ ["ph","pH","","≥ 7,2",v=>v<7.2],
+ ["conc","Συγκέντρωση","×10⁶/mL","≥ 16",v=>v<16],
+ ["total","Ολικός αριθμός","×10⁶","≥ 39",v=>v<39],
+ ["a","Ταχεία προωθητική (a)","%","",null],
+ ["b","Βραδεία προωθητική (b)","%","",null],
+ ["pr","Προωθητική κινητικότητα PR (a+b)","%","≥ 30",v=>v<30],
+ ["c","Μη προωθητική NP (c)","%","",null],
+ ["dim","Ακίνητα (d)","%","",null],
+ ["tm","Ολική κινητικότητα (PR+NP)","%","≥ 42",v=>v<42],
+ ["vit","Ζωτικότητα","%","≥ 54",v=>v<54],
+ ["morph","Φυσιολογικές μορφές","%","≥ 4 (αυστηρά κριτήρια)",v=>v<4],
+ ["liq","Ρευστοποίηση","","≤ 60 λεπτά",null],
+ ["visc","Γλοιότητα","","φυσιολογική",null],
+ ["app","Όψη / χρώμα","","",null],
+ ["wbc","Λευκοκύτταρα / πυοσφαίρια","","< 1,0 ×10⁶/mL (υπεροξειδάση+)",null],
+ ["round","Στρογγυλά κύτταρα / σπερματίδες","","",null],
+ ["rbc","Ερυθρά","","",null],
+ ["agg","Συγκολλήσεις","","",null]];
+const semNum=v=>{const n=parseFloat(String(v??"").replace(",","."));return isFinite(n)?n:null};
+function semCalc(x){const o={...x};const vol=semNum(x.vol),conc=semNum(x.conc),a=semNum(x.a),b=semNum(x.b),c=semNum(x.c),d=semNum(x.dim);
+  if(semNum(x.total)==null&&vol!=null&&conc!=null)o.total=Math.round(vol*conc*10)/10;
+  if(a!=null||b!=null)o.pr=(a||0)+(b||0);
+  if(o.pr!=null&&c!=null)o.tm=o.pr+c;else if(d!=null)o.tm=100-d;
+  return o}
+const semFmt=v=>v==null||v===""?"":String(v).replace(".",",");
+function semenHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner=r.partner||{};const L=(P.semen||[]).map((x,i)=>({x:semCalc(x),i})).sort((a,b)=>(b.x.d||"").localeCompare(a.x.d||"")).slice(0,4);const key=t+":"+id;
+  const dd=d=>d?d.split("-").reverse().join("/"):"";
+  const rows=SEM_ROWS.filter(([k])=>L.some(({x})=>x[k]!=null&&x[k]!=="")||["vol","conc","total","pr","tm","morph","vit","ph"].includes(k));
+  return `<div class="card sem" data-sem="${key}"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Σπερμοδιάγραμμα <span class="small muted" style="font-weight:400">· όρια WHO 2021</span></h3><button class="btn sm pri" data-semnew>+ Νέο σπερμοδιάγραμμα</button></div>
+  ${L.length?`<div class="tblwrap" style="margin-top:10px"><table class="semt"><thead><tr><th>Παράμετρος</th>${L.map(({x,i})=>`<th style="text-align:center">${dd(x.d)}${x.lab?`<div class="small muted" style="font-weight:400">${esc(x.lab)}</div>`:""}<button class="btn sm ghost" data-semedit="${i}" style="margin-top:4px">Επεξ.</button></th>`).join("")}<th>WHO 2021</th></tr></thead><tbody>
+   ${rows.map(([k,l,u,ref,low])=>`<tr><th style="font-weight:500">${l}${u?` <span class="small muted">(${u})</span>`:""}</th>${L.map(({x})=>{const v=x[k],n=semNum(v),bad=low&&n!=null&&low(n);return `<td style="text-align:center;${bad?"color:var(--crit,#c0392b);font-weight:700":""}">${v==null||v===""?"–":esc(semFmt(v))}${bad?" ↓":""}</td>`}).join("")}<td class="small muted">${esc(ref)}</td></tr>`).join("")}
+   </tbody></table></div>
+   ${L.map(({x})=>x.notes?`<p class="small" style="margin:8px 0 0"><b>${dd(x.d)}:</b> ${esc(x.notes)}</p>`:"").join("")}
+   <p class="small muted" style="margin-top:8px">Τα όρια είναι τα κατώτερα όρια αναφοράς του WHO 2021 (5η εκατοστιαία θέση γόνιμων ανδρών). Τιμή κάτω από αυτά δεν σημαίνει υπογονιμότητα από μόνη της. Η PR και η ολική κινητικότητα υπολογίζονται από τα a, b, c, d όταν λείπουν.</p>`
+  :`<p class="small muted">Δεν υπάρχει καταχωρημένο σπερμοδιάγραμμα.</p>`}</div>`;}
+function semForm(t,id,i){const r=recFind(t,id);const P=r.partner=r.partner||{};P.semen=P.semen||[];const x=i!=null?P.semen[i]:{d:new Date().toISOString().slice(0,10)};
+  const inp=(k,l,u,type="text")=>`<label class="f">${l}${u?` (${u})`:""}<input data-semf="${k}" type="${type}" value="${esc(x[k]??"")}" ${type==="text"&&["abst","vol","ph","conc","total","a","b","c","dim","vit","morph"].includes(k)?'inputmode="decimal"':""}></label>`;
+  openDlg(`<h3 style="margin-top:0">${i!=null?"Επεξεργασία":"Νέο"} σπερμοδιάγραμμα</h3><div class="form">${inp("d","Ημερομηνία","","date")}${inp("lab","Εργαστήριο")}${inp("abst","Ημέρες αποχής")}${inp("vol","Όγκος","mL")}${inp("ph","pH")}${inp("conc","Συγκέντρωση","×10⁶/mL")}${inp("total","Ολικός αριθμός (αν λείπει, υπολογίζεται)","×10⁶")}
+   ${inp("a","Ταχεία προωθητική a","%")}${inp("b","Βραδεία προωθητική b","%")}${inp("c","Μη προωθητική c","%")}${inp("dim","Ακίνητα d","%")}${inp("vit","Ζωτικότητα","%")}${inp("morph","Φυσιολογικές μορφές (αυστηρά)","%")}
+   ${inp("liq","Ρευστοποίηση")}${inp("visc","Γλοιότητα")}${inp("app","Όψη / χρώμα")}${inp("wbc","Λευκοκύτταρα / πυοσφαίρια")}${inp("round","Στρογγυλά κύτταρα / σπερματίδες")}${inp("rbc","Ερυθρά")}${inp("agg","Συγκολλήσεις")}
+   <label class="f wide">Σημειώσεις<textarea data-semf="notes" rows="3">${esc(x.notes||"")}</textarea></label></div>
+   <div class="row" style="justify-content:space-between;margin-top:12px">${i!=null?`<button class="btn danger" id="semDel">Διαγραφή</button>`:"<span></span>"}<div class="row"><button class="btn" onclick="closeDlg()">Άκυρο</button><button class="btn pri" id="semSave">Αποθήκευση</button></div></div>`);
+  $("#semSave").onclick=()=>{const o={};document.querySelectorAll("[data-semf]").forEach(el=>{const v=el.value.trim();if(v!=="")o[el.dataset.semf]=v});if(i!=null)P.semen[i]=o;else P.semen.push(o);save();closeDlg();semRerender(t,id)};
+  const dl=$("#semDel");if(dl)dl.onclick=()=>{if(!confirm("Διαγραφή αυτού του σπερμοδιαγράμματος;"))return;P.semen.splice(i,1);save();closeDlg();semRerender(t,id)}}
+function semRerender(t,id){const w=document.querySelector(`[data-sem="${t}:${id}"]`);if(!w)return;const y=window.scrollY;w.outerHTML=semenHTML(t,id);window.scrollTo(0,y)}
+document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-sem]");if(!w)return;const [t,id]=w.dataset.sem.split(":");const b=e.target.closest("button");if(!b)return;
+  if(b.hasAttribute("data-semnew"))semForm(t,id,null);else if(b.hasAttribute("data-semedit"))semForm(t,id,+b.dataset.semedit)});
 /* ---- Καρτέλα συζύγου / συντρόφου μέσα στον φάκελο της γυναίκας ---- */
 let PTNOPEN={};
-function partnerHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner||{},key=t+":"+id;const has=!!(P.name||P.dob||P.amka||(P.exams||[]).length);const open=PTNOPEN[key]??has;
+function partnerHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner||{},key=t+":"+id;const has=!!(P.name||P.dob||P.amka||(P.exams||[]).length);const open=PTNOPEN[key]??true;
   const ff=(k,l,type="text")=>`<label class="f" for="ptn_${k}">${l}<input id="ptn_${k}" data-ptf="${key}:${k}" type="${type}" value="${esc(P[k]||"")}"></label>`;
   const age=P.dob?Math.floor((Date.now()-new Date(P.dob))/31557600000):"";
   return `<details class="card ptn" data-ptn="${key}" ${open?"open":""} style="border-left:4px solid var(--teal,#2f7f7a)"><summary style="cursor:pointer"><h3 style="display:inline">👨 Σύζυγος / σύντροφος${P.name?`: ${esc(P.name)}`:""}</h3>${age?` <span class="chip">${age} ετών</span>`:""}${(P.exams||[]).length?` <span class="chip">${P.exams.length} εξετάσεις</span>`:""}</summary>
    <div class="form" style="margin-top:10px">${ff("name","Ονοματεπώνυμο")}${ff("dob","Ημερομηνία γέννησης","date")}${ff("amka","ΑΜΚΑ")}${ff("phone","Τηλέφωνο","tel")}
    <label class="f wide" for="ptn_notes">Σημειώσεις (ιστορικό, φάρμακα, ανδρολογικά)<textarea id="ptn_notes" data-ptf="${key}:notes" rows="2">${esc(P.notes||"")}</textarea></label></div>
-   ${examsHTML(t,id,"partner")}</details>`;}
+   ${semenHTML(t,id)}${examsHTML(t,id,"partner")}</details>`;}
 document.addEventListener("input",e=>{const el=e.target.closest&&e.target.closest("[data-ptf]");if(!el)return;const [t,id,k]=el.dataset.ptf.split(":");const r=recFind(t,id);if(!r)return;r.partner=r.partner||{};r.partner[k]=el.value;clearTimeout(window.__ptnT);window.__ptnT=setTimeout(save,600);});
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.ptn)PTNOPEN[d.dataset.ptn]=d.open;},true);
 function exAdd(r,name,entry){
@@ -2969,10 +3027,10 @@ function ptPane(p){
    <label class="f wide" for="f_dx">Διάγνωση / ένδειξη<input id="f_dx" data-f="dx" value="${esc(p.dx||"")}"></label>
    <label class="f wide" for="f_notes">Σημειώσεις<input id="f_notes" data-f="notes" value="${esc(p.notes||"")}"></label>
   </div><p class="small" style="margin-bottom:0"><b>POSEIDON:</b> <span class="chip acc">${esc(pos.g)}</span> ${esc(pos.t)} ${cite("{{poseidon16}}")}</p></div>
-  ${planHTML("ivf",p.id)}${nextHTML("ivf",p.id)}
+  ${planHTML("ivf",p.id)}${examsHTML("ivf",p.id)}${partnerHTML("ivf",p.id)}${nextHTML("ivf",p.id)}
   <div class="tabs">${p.cycles.map(x=>`<button class="tab${x.id===CURC?" on":""}" data-cyc="${x.id}">${esc(x.label||"Κύκλος")}</button>`).join("")}<button class="tab" id="addCyc">+ Νέος κύκλος</button></div>
   ${c?cyclePane(p,c):`<p class="muted">Δεν υπάρχει κύκλος. Πάτησε «+ Νέος κύκλος».</p>`}
-  ${examsHTML("ivf",p.id)}${partnerHTML("ivf",p.id)}${photosHTML("ivf",p.id)}
+  ${photosHTML("ivf",p.id)}
   <div class="row" style="margin-top:18px"><button class="btn danger" id="delPt">Διαγραφή φακέλου</button></div>`;
 }
 function cyclePane(p,c){
@@ -3455,6 +3513,8 @@ function gyAlerts(p){
   if((p.hist||{}).allergy) A.push(["warn","Αλλεργίες: "+p.hist.allergy,""]);
   return A;
 }
+let GYTAB="ex";
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-gytab]");if(!b)return;GYTAB=b.dataset.gytab;document.querySelectorAll("[data-gytab]").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll("[data-gysec]").forEach(x=>x.hidden=x.dataset.gysec!==GYTAB);});
 function pageGyn(id){
   if(MODE==="cloud-wait") return `<h1>Γυναικολογική καρτέλα</h1><p class="muted">Σύνδεση…</p>`;
   if(MODE==="cloud-locked") return `<h1>Γυναικολογική καρτέλα</h1><div class="callout warn"><p>Οι καρτέλες είναι κρυπτογραφημένες. Ξεκλείδωσε από τους <a href="#tracker">Ασθενείς</a>.</p></div>`;
@@ -3463,24 +3523,34 @@ function pageGyn(id){
   const age=gyAge(p),h=p.hist||{},s=p.scr||{},i=p.info||{};
   const F=(k,l,v,t="text",w="")=>`<label class="f${w}">${l}<input data-gf="${k}" type="${t}" value="${esc(v??"")}"></label>`;
   const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:56px">${esc(v??"")}</textarea></label>`;
-  const vs=[...(p.visits||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
+  const nEx=(p.exams||[]).length+((p.partner||{}).exams||[]).length+((p.partner||{}).semen||[]).length;const vs=[...(p.visits||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
   return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${planHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
   <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
-  <h3>Ειδοποιήσεις</h3>
-  ${gyAlerts(p).map(([k,t,d])=>`<div class="alert ${k}"><span class="dot"></span><div><b>${esc(t)}</b>${d?`<span class="small">${esc(d)}</span>`:""}</div></div>`).join("")||`<p class="muted small">Καμία ειδοποίηση. Συμπλήρωσε ημερομηνία γέννησης και προληπτικό έλεγχο για υπενθυμίσεις.</p>`}
-  <p class="small muted">Τα διαστήματα προληπτικού ελέγχου είναι ενδεικτικά (Εθνικό Πρόγραμμα «Προλαμβάνω»). Υποστήριξη απόφασης, όχι οδηγία.</p>
+  ${(()=>{const T=[["ex","Εξετάσεις","flask",nEx],["vis","Επισκέψεις","cal",vs.length],["hist","Ιστορικό & έλεγχος","list"],["info","Στοιχεία","user"],["ph","Φωτογραφίες","scan"],["al","Ειδοποιήσεις","alert",gyAlerts(p).length]];return `<div class="pg-tabs gy-tabs">${T.map(([k,l,ic,n])=>`<button class="${GYTAB===k?"on":""}" data-gytab="${k}">${pgSvg(ic,18)}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("")}</div>`})()}
+  <section class="gy-tab" data-gysec="ex" ${GYTAB==="ex"?"":"hidden"}>${examsHTML("gyn",p.id)}${partnerHTML("gyn",p.id)}</section>
+  <section class="gy-tab" data-gysec="vis" ${GYTAB==="vis"?"":"hidden"}>
   <h3>Επισκέψεις</h3>
   <div class="tblwrap"><table><thead><tr><th>Ημ/νία</th><th>Αιτία</th><th>Ευρήματα</th><th>Διάγνωση</th><th>Αγωγή / σχέδιο</th><th>Επανεξέταση</th><th></th></tr></thead><tbody>
   ${vs.map(v=>`<tr><td class="mono">${gyFmtD(v.d)}</td><td>${esc(v.reason||"")}</td><td class="small">${esc(v.exam||"")}${v.us?`<div class="muted">ΥΗΓ: ${esc(v.us)}</div>`:""}</td><td>${esc(v.dx||"")}</td><td class="small">${esc(v.plan||"")}</td><td class="mono">${gyFmtD(v.next)}</td><td><button class="btn sm" data-gyv="${v.id}">Επεξ.</button></td></tr><tr class="vphrow"><td colspan="7">${vphHTML("gyn",p.id,v.id)}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">Καμία επίσκεψη.</td></tr>`}
   </tbody></table></div>
+  </section>
+  <section class="gy-tab" data-gysec="hist" ${GYTAB==="hist"?"":"hidden"}>
+  ${gyHistHTML(p)}
+  ${gyCritHTML(p)}
+  </section>
+  <section class="gy-tab" data-gysec="info" ${GYTAB==="info"?"":"hidden"}>
   <div class="card"><h3>Στοιχεία</h3><div class="form">
    ${F("info.name","Ονοματεπώνυμο ή κωδικός",i.name)}${F("info.dob","Ημερομηνία γέννησης",i.dob,"date")}${F("info.amka","ΑΜΚΑ",i.amka)}${F("info.phone","Τηλέφωνο",i.phone,"tel")}
    ${T("info.notes","Σημειώσεις",i.notes)}</div></div>
-  ${gyHistHTML(p)}
-  ${gyCritHTML(p)}
-  ${examsHTML("gyn",p.id)}${partnerHTML("gyn",p.id)}${photosHTML("gyn",p.id)}
+  </section>
+  <section class="gy-tab" data-gysec="ph" ${GYTAB==="ph"?"":"hidden"}>${photosHTML("gyn",p.id)}</section>
+  <section class="gy-tab" data-gysec="al" ${GYTAB==="al"?"":"hidden"}>
+  <h3>Ειδοποιήσεις</h3>
+  ${gyAlerts(p).map(([k,t,d])=>`<div class="alert ${k}"><span class="dot"></span><div><b>${esc(t)}</b>${d?`<span class="small">${esc(d)}</span>`:""}</div></div>`).join("")||`<p class="muted small">Καμία ειδοποίηση. Συμπλήρωσε ημερομηνία γέννησης και προληπτικό έλεγχο για υπενθυμίσεις.</p>`}
+  <p class="small muted">Τα διαστήματα προληπτικού ελέγχου είναι ενδεικτικά (Εθνικό Πρόγραμμα «Προλαμβάνω»). Υποστήριξη απόφασης, όχι οδηγία.</p>
+  </section>
   <div class="row" style="margin-top:18px"><button class="btn danger" id="gyDel">Διαγραφή καρτέλας</button></div></div>`;
 }
 function gyVisitForm(p,v){
