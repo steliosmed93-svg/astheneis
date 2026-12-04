@@ -1884,6 +1884,25 @@ function examsHTML(t,id,sub){
 function exDatalist(){if(document.getElementById("exdl"))return;const d=document.createElement("datalist");d.id="exdl";d.innerHTML=EXALL.map(([n,c])=>`<option value="${esc(n)}">${esc(c)}</option>`).join("");document.body.appendChild(d);}
 function exRerender(w){const [t,id,sub]=w.dataset.exw.split(":");const y=window.scrollY;w.outerHTML=examsHTML(t,id,sub);exDatalist();window.scrollTo(0,y);}
 function exRec(w){const [t,id,sub]=w.dataset.exw.split(":");let r=recFind(t,id);if(r&&sub)r=r.partner=r.partner||{};if(r&&!r.exams)r.exams=[];return r;}
+
+/* ---- Πλάνο ασθενούς: τι θα κάνουμε (ελεύθερο κείμενο + βήματα με ημερομηνία) ---- */
+function planGet(t,id){const r=recFind(t,id);if(!r)return null;r.plan=r.plan||{text:"",updated:"",steps:[]};r.plan.steps=r.plan.steps||[];return r.plan;}
+function planHTML(t,id){const P=planGet(t,id);if(!P)return "";const key=t+":"+id;const dd=d=>d?d.split("-").reverse().join("/"):"";
+  const st=[...P.steps].map((x,i)=>({x,i})).sort((a,b)=>(a.x.done-b.x.done)||((a.x.d||"9999").localeCompare(b.x.d||"9999")));
+  const open=P.steps.filter(x=>!x.done).length;
+  return `<div class="card pln" data-pln="${key}" style="border-left:4px solid var(--acc,#c95a7a)"><h3 style="margin-bottom:6px">🗺️ Πλάνο${open?` <span class="chip warn">${open} σε εκκρεμότητα</span>`:""}</h3>
+   <textarea data-plntext rows="3" placeholder="Τι θα κάνουμε: π.χ. επανάληψη σπερμοδιαγράμματος σε 2 μήνες, έναρξη ανταγωνιστή στον επόμενο κύκλο, HbA1c…" style="width:100%;min-height:70px">${esc(P.text||"")}</textarea>
+   <p class="small muted" data-plnupd style="margin:4px 0 10px">${P.updated?"Τελευταία ενημέρωση: "+dd(P.updated):""}</p>
+   ${st.length?`<div class="plnsteps">${st.map(({x,i})=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0;flex-wrap:nowrap"><input type="checkbox" data-plndone="${i}" ${x.done?"checked":""} aria-label="Ολοκληρώθηκε"><span style="flex:1;${x.done?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}</span>${x.d?`<span class="chip${!x.done&&x.d<new Date().toISOString().slice(0,10)?" warn":""}">${dd(x.d)}</span>`:""}<button class="btn sm ghost" data-plndel="${i}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:""}
+   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input data-plnnew placeholder="Νέο βήμα (π.χ. HbA1c και ινσουλίνη)" style="flex:1;min-width:200px"><input data-plnnewd type="date" aria-label="Έως πότε"><button class="btn sm pri" data-plnadd>+ Βήμα</button></div></div>`;}
+function planRerender(w){const [t,id]=w.dataset.pln.split(":");const y=window.scrollY;w.outerHTML=planHTML(t,id);window.scrollTo(0,y);}
+document.addEventListener("input",e=>{const w=e.target.closest&&e.target.closest("[data-pln]");if(!w||!e.target.hasAttribute("data-plntext"))return;const [t,id]=w.dataset.pln.split(":");const P=planGet(t,id);if(!P)return;P.text=e.target.value;P.updated=new Date().toISOString().slice(0,10);const u=w.querySelector("[data-plnupd]");if(u)u.textContent="Τελευταία ενημέρωση: "+P.updated.split("-").reverse().join("/");clearTimeout(window.__plnT);window.__plnT=setTimeout(save,600);});
+document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-pln]");if(!w)return;const [t,id]=w.dataset.pln.split(":");const P=planGet(t,id);if(!P)return;
+  const b=e.target.closest("[data-plnadd],[data-plndel],[data-plndone]");if(!b)return;
+  if(b.hasAttribute("data-plnadd")){const i=w.querySelector("[data-plnnew]"),d=w.querySelector("[data-plnnewd]");const tx=i.value.trim();if(!tx){i.focus();return}P.steps.push({t:tx,d:d.value||"",done:false});P.updated=new Date().toISOString().slice(0,10);save();planRerender(w);return}
+  if(b.hasAttribute("data-plndel")){P.steps.splice(+b.dataset.plndel,1);save();planRerender(w);return}
+  if(b.hasAttribute("data-plndone")){const x=P.steps[+b.dataset.plndone];if(x){x.done=b.checked;save();planRerender(w)}return}});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.hasAttribute&&e.target.hasAttribute("data-plnnew")){e.preventDefault();const w=e.target.closest("[data-pln]");w&&w.querySelector("[data-plnadd]").click();}});
 /* ---- Καρτέλα συζύγου / συντρόφου μέσα στον φάκελο της γυναίκας ---- */
 let PTNOPEN={};
 function partnerHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner||{},key=t+":"+id;const has=!!(P.name||P.dob||P.amka||(P.exams||[]).length);const open=PTNOPEN[key]??has;
@@ -2950,7 +2969,7 @@ function ptPane(p){
    <label class="f wide" for="f_dx">Διάγνωση / ένδειξη<input id="f_dx" data-f="dx" value="${esc(p.dx||"")}"></label>
    <label class="f wide" for="f_notes">Σημειώσεις<input id="f_notes" data-f="notes" value="${esc(p.notes||"")}"></label>
   </div><p class="small" style="margin-bottom:0"><b>POSEIDON:</b> <span class="chip acc">${esc(pos.g)}</span> ${esc(pos.t)} ${cite("{{poseidon16}}")}</p></div>
-  ${nextHTML("ivf",p.id)}
+  ${planHTML("ivf",p.id)}${nextHTML("ivf",p.id)}
   <div class="tabs">${p.cycles.map(x=>`<button class="tab${x.id===CURC?" on":""}" data-cyc="${x.id}">${esc(x.label||"Κύκλος")}</button>`).join("")}<button class="tab" id="addCyc">+ Νέος κύκλος</button></div>
   ${c?cyclePane(p,c):`<p class="muted">Δεν υπάρχει κύκλος. Πάτησε «+ Νέος κύκλος».</p>`}
   ${examsHTML("ivf",p.id)}${partnerHTML("ivf",p.id)}${photosHTML("ivf",p.id)}
@@ -3126,7 +3145,7 @@ function pagePreg(){
   if(MODE==="cloud-wait") return `<h1>Καρτέλες εγκύων</h1><p class="muted">Σύνδεση…</p>`;
   if(MODE==="cloud-locked") return `<h1>Καρτέλες εγκύων</h1><div class="callout warn"><p>Οι καρτέλες είναι κρυπτογραφημένες. Ξεκλείδωσε με τον κωδικό κρυπτογράφησης από τους <a href="#tracker">Ασθενείς</a> και μετά γύρνα εδώ.</p></div>`;
   const r=pgRoute();let html;
-  if(r.startsWith("k-")){const p=pById(r.slice(2));html=p?(cardBarHTML("preg",p.id)+vPreg(p)):(pgMigHTML()+vPregList());}
+  if(r.startsWith("k-")){const p=pById(r.slice(2));html=p?(cardBarHTML("preg",p.id)+planHTML("preg",p.id)+vPreg(p)):(pgMigHTML()+vPregList());}
   else html=pgMigHTML()+vPregList();
   const sign=(MODE==="local"&&FB_OK&&!r.startsWith("k-"))?`<div class="pg-mig" style="display:block"><p style="margin:0 0 8px"><b>Συνδέσου</b> για να δεις τις καρτέλες που έχεις αποθηκεύσει στον λογαριασμό σου, από κάθε συσκευή.</p><div style="max-width:340px">${gisHTML("gisPreg")}${emailHTML("p")}</div><span class="small" id="acctMsg3" style="color:var(--crit)"></span></div>`:"";
   return `<div class="pgw">${sign}${html}</div>`;
@@ -3445,7 +3464,7 @@ function pageGyn(id){
   const F=(k,l,v,t="text",w="")=>`<label class="f${w}">${l}<input data-gf="${k}" type="${t}" value="${esc(v??"")}"></label>`;
   const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:56px">${esc(v??"")}</textarea></label>`;
   const vs=[...(p.visits||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
-  return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
+  return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${planHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
   <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
