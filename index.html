@@ -3608,6 +3608,7 @@ function rhStats(p){
 function rhBMI(r){const h=+r.h_cm,w=+r.w_kg;return h>0&&w>0?(w/((h/100)**2)).toFixed(1).replace(".",","):"";}
 function gyHistHTML(p){
   const r=p.rh=p.rh||{}, h=p.hist||{}, age=gyAge(p);
+  if(h.gp||h.cycle||h.smoke){const x=[h.gp&&"G/P: "+h.gp,h.cycle&&"Κύκλος: "+h.cycle,h.smoke&&"Κάπνισμα: "+h.smoke].filter(Boolean).join(" · ");p.info=p.info||{};p.info.notes=((p.info.notes||"")+(p.info.notes?"\n":"")+x).trim();delete h.gp;delete h.cycle;delete h.smoke;setTimeout(save,0);}
   const F=(k,l,v,t="text",w="")=>`<label class="f${w}">${l}<input data-gf="${k}" type="${t}" value="${esc(v??"")}"></label>`;
   const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:52px">${esc(v??"")}</textarea></label>`;
   const S=(k,l,opts,v,w="")=>`<label class="f${w}">${l}<select data-gf="${k}"><option value=""></option>${opts.map(o=>`<option${v===o?" selected":""}>${o}</option>`).join("")}</select></label>`;
@@ -3644,8 +3645,6 @@ function gyHistHTML(p){
    ${T("hist.pmh","Άλλο ατομικό αναμνηστικό",h.pmh)}${T("hist.fam","Οικογενειακό (Ca μαστού, ωοθηκών, ενδομητρίου, παχέος, BRCA/Lynch)",h.fam)}</div>${SN("sec4")}</details>
   <details open><summary>Τρόπος ζωής (γυναίκα και σύντροφος)</summary>
    <div class="yngrid">${Y("smk","Κάπνισμα: γυναίκα","τσιγάρα/ημέρα")}${Y("pt_smk","Κάπνισμα: σύντροφος","τσιγάρα/ημέρα")}${Y("alc","Αλκοόλ: γυναίκα","μονάδες/εβδ.")}${Y("pt_alc","Αλκοόλ: σύντροφος","μονάδες/εβδ.")}${Y("caf","Καφεΐνη","mg ή φλιτζάνια/ημέρα")}${Y("exer","Άσκηση","είδος / συχνότητα")}</div>${SN("sec5")}</details>
-  <details open><summary>Ανδρικός παράγοντας</summary>
-   <div class="yngrid">${D("semen","Προηγούμενο σπερμοδιάγραμμα")}</div>${SN("sec6")}</details>
   <details open id="scrsec"><summary>Προληπτικός έλεγχος</summary>${gyScrHTML(p)}</details>
   <details open><summary>Έλεγχος που έχει ήδη διενεργηθεί</summary>
    <div class="yngrid">${D("t_apl","Αντιφωσφολιπιδικά (LA/ACA/β2GPI)")}${D("t_thy","TSH / anti-TPO")}${D("t_3d","3D υπερηχογράφημα μήτρας")}${D("t_kar","Γονικός καρυότυπος")}${D("t_poc","Γενετική ανάλυση ιστού κύησης")}${D("t_thr","Έλεγχος κληρονομικής θρομβοφιλίας")}${D("t_ana","ANA")}${D("t_sdf","Sperm DNA fragmentation")}</div>
@@ -3655,7 +3654,6 @@ function gyHistHTML(p){
    ${S("rh.psy","Ψυχολογική κατάσταση / ανάγκη υποστήριξης",["Καλή, χωρίς ανάγκη","Άγχος / στενοχώρια","Χρειάζεται υποστήριξη","Παραπομπή σε ψυχολόγο"],r.psy," wide")}
    ${T("rh.plan","Σχέδιο επόμενης επίσκεψης / σχόλια ιατρού",r.plan)}</div>
    <p class="small muted">Επόμενα βήματα διερεύνησης και αντιμετώπισης: ESHRE Guideline (Update 2022).</p>${SN("sec8")}</details>
-  ${h.gp||h.cycle||h.smoke?`<details><summary>Παλιά πεδία ελεύθερου κειμένου</summary><div class="form">${F("hist.gp","Μαιευτικό (G/P)",h.gp,"text"," wide")}${F("hist.cycle","Κύκλος",h.cycle,"text"," wide")}${F("hist.smoke","Κάπνισμα",h.smoke,"text"," wide")}</div></details>`:""}
   </div>`;
 }
 function gyHistBind(p){
