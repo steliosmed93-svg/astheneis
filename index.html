@@ -3566,6 +3566,61 @@ function pageGyn(id){
   </section>
   <div class="row" style="margin-top:18px"><button class="btn danger" id="gyDel">Διαγραφή καρτέλας</button></div></div>`;
 }
+/* ---- Εκτύπωση ολόκληρης γυναικολογικής καρτέλας (όλες οι ενότητες, μόνο συμπληρωμένα πεδία) ---- */
+function gyPrintAll(id){
+  const src=document.querySelector(".gyw");if(!src)return;const p=gyById(id)||{};
+  const cl=src.cloneNode(true);
+  const fmt=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("/"):v;
+  const oc=[...src.querySelectorAll("input,select,textarea")],cc=[...cl.querySelectorAll("input,select,textarea")];
+  cc.forEach((c,i)=>{const o=oc[i];if(!o)return;let v="";
+    if(o.type==="checkbox"||o.type==="radio"){v=o.checked?"☑":"☐";}
+    else if(o.tagName==="SELECT"){v=o.selectedIndex>=0&&o.value?o.options[o.selectedIndex].text:"";}
+    else if(o.type==="file"||o.type==="hidden"){c.remove();return}
+    else v=fmt((o.value||"").trim());
+    const sp=document.createElement("span");sp.className="pv"+(v?"":" pv0");sp.textContent=v;if(o.tagName==="TEXTAREA")sp.style.whiteSpace="pre-wrap";c.replaceWith(sp);});
+  /* επιλογές Ναι/Όχι */
+  cl.querySelectorAll(".seg").forEach(sg=>{const on=sg.querySelector("button.on");const sp=document.createElement("b");sp.className="pv"+(on?"":" pv0");sp.textContent=on?on.textContent:"";sg.replaceWith(sp);});
+  /* αφαίρεση στοιχείων ελέγχου και φορμών */
+  cl.querySelectorAll(".plnform,[data-plnnew],.gy-tabs,#gyDel,.exadd,.phbtns,.noprint").forEach(x=>{const r=x.closest(".row")&&x.matches("[data-plnnew]")?x.closest(".row"):x;r.remove();});
+  cl.querySelectorAll("button,a.btn").forEach(b=>b.remove());
+  const fl=cl.querySelector("p.small a[href='#tracker']");if(fl)fl.closest("p").remove();
+  /* κενά πεδία έξω */
+  cl.querySelectorAll("label").forEach(l=>{const v=l.querySelectorAll(".pv");if(v.length&&[...v].every(x=>x.classList.contains("pv0")))l.remove();});
+  cl.querySelectorAll(".yn,.secn").forEach(y=>{const v=y.querySelectorAll(".pv");if(!v.length||[...v].every(x=>x.classList.contains("pv0")))y.remove();});
+  cl.querySelectorAll(".pv0").forEach(x=>x.remove());
+  /* βοηθητικά κείμενα, άδειες γραμμές/πίνακες/κάρτες */
+  const keep=cl.querySelector("p.muted.small");if(keep)keep.classList.add("prkeep");
+  cl.querySelectorAll("p.muted,p.small.muted,.callout.info,.exhelp").forEach(x=>{if(!x.classList.contains("prkeep")&&!x.closest("td"))x.remove();});
+  cl.querySelectorAll(".nvq").forEach(x=>x.remove());
+  {const h1=cl.querySelector("h1");const r=h1&&h1.closest(".row");if(r){const m=r.nextElementSibling&&r.nextElementSibling.matches("p.muted")?r.nextElementSibling:null;if(m)cl.prepend(m);cl.prepend(r);}}
+  cl.querySelectorAll(".cardbar").forEach(x=>{const w=x.querySelector(".cbw");if(!w||!w.textContent.trim())x.remove();else{const l=x.querySelector(".muted");if(l)l.classList.remove("muted");}});
+  cl.querySelectorAll("tr.vphrow").forEach(r=>{if(!r.querySelector("img"))r.remove();});
+  cl.querySelectorAll("tbody tr").forEach(r=>{const c=[...r.children];if(c.length>1&&c.slice(1).every(td=>!td.textContent.trim()&&!td.querySelector("img")))r.remove();});
+  cl.querySelectorAll("table").forEach(t=>{const tb=t.tBodies[0];if(tb&&!tb.rows.length){const w=t.closest(".tblwrap")||t;w.remove();}});
+  for(let k=0;k<2;k++)cl.querySelectorAll(".card,details").forEach(c=>{const t=[...c.childNodes].filter(x=>!(x.nodeType===1&&/^(H\d|SUMMARY)$/.test(x.tagName))).map(x=>x.textContent).join("").replace(/\s+/g,"");if(!t&&!c.querySelector("img"))c.remove();});
+  cl.querySelectorAll("details").forEach(d=>{d.open=true;const body=[...d.children].filter(x=>x.tagName!=="SUMMARY");if(!body.some(x=>x.textContent.trim()||x.querySelector("img,svg")))d.remove();});
+  /* ενότητες με τίτλο */
+  const names={ex:"Εξετάσεις",vis:"Επισκέψεις",hist:"Ιστορικό & έλεγχος",info:"Στοιχεία",ph:"Φωτογραφίες",al:"Ειδοποιήσεις"};
+  cl.querySelectorAll("[data-gysec]").forEach(sx=>{sx.hidden=false;sx.removeAttribute("hidden");if(!sx.textContent.trim()&&!sx.querySelector("img")){sx.remove();return}const h=document.createElement("h2");h.className="prsec";h.textContent=names[sx.dataset.gysec]||"";sx.prepend(h);const h3=sx.querySelector(":scope > h3");if(h3&&h3.textContent.trim()===h.textContent)h3.remove();});
+  const css=[...document.querySelectorAll("style")].map(x=>x.textContent).join("\n");
+  const d=new Date(),today=String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
+  const html=`<!doctype html><html lang="el"><head><meta charset="utf-8"><title>Γυναικολογική καρτέλα · ${esc((p.info||{}).name||"")}</title><style>${css}
+   html,body{background:#fff!important;color:#000}body{padding:14mm;font-size:10.5pt;line-height:1.45}
+   .prsec{font-size:15pt;margin:18px 0 8px;padding-bottom:4px;border-bottom:2px solid #c95a7a;break-after:avoid}
+   .pv{font-weight:600}label.f{display:block;margin:2px 0}label.f .pv{margin-left:6px}
+   .form{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}.form .wide{grid-column:1/-1}
+   .yn{display:flex;gap:8px;margin:2px 0}.yn .ynl:after{content:":"}
+   .card{border:1px solid #ddd;border-radius:8px;padding:10px 12px;margin:0 0 10px;break-inside:auto}tr,.yn,label.f{break-inside:avoid}
+   details>summary{font-weight:700;list-style:none;margin:8px 0 4px}details>summary::-webkit-details-marker{display:none}
+   table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #e5e5e5;padding:4px 6px;text-align:left;vertical-align:top}
+   img{max-width:45%;max-height:220px}.prhead{display:flex;justify-content:space-between;font-size:9pt;color:#555;border-bottom:1px solid #ccc;margin-bottom:10px;padding-bottom:4px}
+   @page{size:A4;margin:10mm}@media print{body{padding:0}}</style></head><body><div class="prhead"><span>Γυναικολογική καρτέλα</span><span>Εκτύπωση ${today}</span></div>${cl.outerHTML}</body></html>`;
+  let fr=document.getElementById("gyPrFrame");if(fr)fr.remove();
+  fr=document.createElement("iframe");fr.id="gyPrFrame";fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0";document.body.appendChild(fr);
+  const w=fr.contentWindow;w.document.open();w.document.write(html);w.document.close();
+  const go=()=>{try{w.focus();w.print();}catch(e){window.print()}};
+  const imgs=[...w.document.images];Promise.all(imgs.map(im=>im.complete?1:new Promise(r=>{im.onload=im.onerror=r}))).then(()=>setTimeout(go,250));
+}
 function gyVisitForm(p,v){
   const n=!v; v=v||{id:uid(),d:new Date().toISOString().slice(0,10)};
   const I=(k,l,t="text")=>`<label class="f">${l}<input id="gv_${k}" type="${t}" value="${esc(v[k]||"")}"></label>`;
@@ -3583,7 +3638,7 @@ function gyBind(id){
   gyHistBind(p);gyCritBind();gyCxBind(p);
   $("#gyAddV").onclick=()=>gyVisitForm(p);
   document.querySelectorAll("[data-gyv]").forEach(b=>b.onclick=()=>gyVisitForm(p,p.visits.find(v=>v.id===b.dataset.gyv)));
-  $("#gyPrint").onclick=()=>window.print();
+  $("#gyPrint").onclick=()=>gyPrintAll(id);
   $("#gyDel").onclick=()=>{openDlg(`<h3 style="margin-top:0">Διαγραφή καρτέλας</h3><p>Να διαγραφεί οριστικά η γυναικολογική καρτέλα <b>${esc(p.info.name||"χωρίς όνομα")}</b> με όλες τις επισκέψεις;</p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="dGo">Διαγραφή</button></div>`);$("#dGo").onclick=()=>{DB.gyn=DB.gyn.filter(x=>x.id!==p.id);save();closeDlg();location.hash="tracker";};};
 }
 
