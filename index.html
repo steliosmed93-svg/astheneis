@@ -1893,23 +1893,36 @@ function exRerender(w){const [t,id,sub]=w.dataset.exw.split(":");const y=window.
 function exRec(w){const [t,id,sub]=w.dataset.exw.split(":");let r=recFind(t,id);if(r&&sub)r=r.partner=r.partner||{};if(r&&!r.exams)r.exams=[];return r;}
 
 /* ---- Πλάνο ασθενούς: τι θα κάνουμε (ελεύθερο κείμενο + βήματα με ημερομηνία) ---- */
-function planGet(t,id){const r=recFind(t,id);if(!r)return null;r.plan=r.plan||{text:"",updated:"",steps:[]};r.plan.steps=r.plan.steps||[];return r.plan;}
-function planHTML(t,id){const P=planGet(t,id);if(!P)return "";const key=t+":"+id;const dd=d=>d?d.split("-").reverse().join("/"):"";
+const plnToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+function planGet(t,id){const r=recFind(t,id);if(!r)return null;const P=r.plan=r.plan||{text:"",updated:"",steps:[]};P.steps=P.steps||[];P.log=P.log||[];
+  if((P.text||"").trim()&&!P.log.some(x=>x.mig)){P.log.push({id:"l"+Date.now(),d:P.updated||plnToday(),did:P.text.trim(),rx:"",mig:1});P.text="";setTimeout(save,0);}
+  return P;}
+function planHTML(t,id){const P=planGet(t,id);if(!P)return "";const key=t+":"+id;const dd=d=>d?d.split("-").reverse().join("/"):"";const today=plnToday();
   const st=[...P.steps].map((x,i)=>({x,i})).sort((a,b)=>(a.x.done-b.x.done)||((a.x.d||"9999").localeCompare(b.x.d||"9999")));
   const open=P.steps.filter(x=>!x.done).length;
+  const lg=[...P.log].sort((a,b)=>(b.d||"").localeCompare(a.d||"")||((b.id||"").localeCompare(a.id||"")));
+  const nl=s=>esc(s).replace(/\n/g,"<br>");
   return `<div class="card pln" data-pln="${key}" style="border-left:4px solid var(--acc,#c95a7a)"><h3 style="margin-bottom:6px">🗺️ Πλάνο${open?` <span class="chip warn">${open} σε εκκρεμότητα</span>`:""}</h3>
-   <textarea data-plntext rows="3" placeholder="Τι θα κάνουμε: π.χ. επανάληψη σπερμοδιαγράμματος σε 2 μήνες, έναρξη ανταγωνιστή στον επόμενο κύκλο, HbA1c…" style="width:100%;min-height:70px">${esc(P.text||"")}</textarea>
-   <p class="small muted" data-plnupd style="margin:4px 0 10px">${P.updated?"Τελευταία ενημέρωση: "+dd(P.updated):""}</p>
-   ${st.length?`<div class="plnsteps">${st.map(({x,i})=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0;flex-wrap:nowrap"><input type="checkbox" data-plndone="${i}" ${x.done?"checked":""} aria-label="Ολοκληρώθηκε"><span style="flex:1;${x.done?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}</span>${x.d?`<span class="chip${!x.done&&x.d<new Date().toISOString().slice(0,10)?" warn":""}">${dd(x.d)}</span>`:""}<button class="btn sm ghost" data-plndel="${i}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:""}
-   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input data-plnnew placeholder="Νέο βήμα (π.χ. HbA1c και ινσουλίνη)" style="flex:1;min-width:200px"><input data-plnnewd type="date" aria-label="Έως πότε"><button class="btn sm pri" data-plnadd>+ Βήμα</button></div></div>`;}
-function planRerender(w){const [t,id]=w.dataset.pln.split(":");const y=window.scrollY;w.outerHTML=planHTML(t,id);window.scrollTo(0,y);}
-document.addEventListener("input",e=>{const w=e.target.closest&&e.target.closest("[data-pln]");if(!w||!e.target.hasAttribute("data-plntext"))return;const [t,id]=w.dataset.pln.split(":");const P=planGet(t,id);if(!P)return;P.text=e.target.value;P.updated=new Date().toISOString().slice(0,10);const u=w.querySelector("[data-plnupd]");if(u)u.textContent="Τελευταία ενημέρωση: "+P.updated.split("-").reverse().join("/");clearTimeout(window.__plnT);window.__plnT=setTimeout(save,600);});
+   <div class="plnform" style="display:grid;gap:6px;margin-bottom:8px">
+    <label class="small"><b>Τι έκανα</b><textarea data-plndid rows="2" placeholder="π.χ. Εξέταση, ΥΗΓ, συζήτηση αποτελεσμάτων, απόφαση για IUI…" style="width:100%;min-height:56px"></textarea></label>
+    <label class="small"><b>💊 Τι συνταγογράφησα</b><textarea data-plnrx rows="2" placeholder="π.χ. Vit D3 4.000 IU/ημ · Proxeed Plus 2×1 για 3 μήνες" style="width:100%;min-height:56px"></textarea></label>
+    <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><span class="small muted">Ημερομηνία</span><input type="date" data-plnld value="${today}"><button class="btn sm pri" data-plnlog>💾 Αποθήκευση εγγραφής</button></div>
+   </div>
+   ${lg.length?`<div class="plnlog" style="margin:6px 0 10px">${lg.map(x=>`<div style="border-top:1px solid var(--line,#e5e5e5);padding:6px 0;display:flex;gap:8px;align-items:flex-start"><span class="chip${x.d===today?" ok":""}" style="white-space:nowrap">${dd(x.d)}</span><div style="flex:1">${x.did?`<div>${nl(x.did)}</div>`:""}${x.rx?`<div style="margin-top:2px">💊 <b>Συνταγή:</b> ${nl(x.rx)}</div>`:""}</div><button class="btn sm ghost" data-plnledit="${esc(x.id)}" aria-label="Επεξεργασία">✎</button><button class="btn sm ghost" data-plnldel="${esc(x.id)}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:`<p class="small muted" style="margin:0 0 10px">Δεν υπάρχουν ακόμα εγγραφές.</p>`}
+   <div class="small" style="font-weight:600;margin-top:4px">Εκκρεμή βήματα</div>
+   ${st.length?`<div class="plnsteps">${st.map(({x,i})=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0;flex-wrap:nowrap"><input type="checkbox" data-plndone="${i}" ${x.done?"checked":""} aria-label="Ολοκληρώθηκε"><span style="flex:1;${x.done?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}</span>${x.d?`<span class="chip${!x.done&&x.d<today?" warn":""}">${dd(x.d)}</span>`:""}<button class="btn sm ghost" data-plndel="${i}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:""}
+   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input data-plnnew placeholder="Νέο βήμα (π.χ. επανάληψη σπερμοδιαγράμματος)" style="flex:1;min-width:200px"><input data-plnnewd type="date" aria-label="Έως πότε"><button class="btn sm pri" data-plnadd>+ Βήμα</button></div></div>`;}
 document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-pln]");if(!w)return;const [t,id]=w.dataset.pln.split(":");const P=planGet(t,id);if(!P)return;
-  const b=e.target.closest("[data-plnadd],[data-plndel],[data-plndone]");if(!b)return;
-  if(b.hasAttribute("data-plnadd")){const i=w.querySelector("[data-plnnew]"),d=w.querySelector("[data-plnnewd]");const tx=i.value.trim();if(!tx){i.focus();return}P.steps.push({t:tx,d:d.value||"",done:false});P.updated=new Date().toISOString().slice(0,10);save();planRerender(w);return}
+  const b=e.target.closest("[data-plnadd],[data-plndel],[data-plndone],[data-plnlog],[data-plnldel],[data-plnledit]");if(!b)return;
+  if(b.hasAttribute("data-plnlog")){const did=w.querySelector("[data-plndid]").value.trim(),rx=w.querySelector("[data-plnrx]").value.trim(),d=w.querySelector("[data-plnld]").value||plnToday();if(!did&&!rx){w.querySelector("[data-plndid]").focus();return}
+    const eid=w.dataset.plnedit;if(eid){const x=P.log.find(z=>z.id===eid);if(x){x.did=did;x.rx=rx;x.d=d;}}else P.log.push({id:"l"+Date.now(),d,did,rx});P.updated=plnToday();save();planRerender(w);return}
+  if(b.hasAttribute("data-plnledit")){const x=P.log.find(z=>z.id===b.dataset.plnledit);if(!x)return;w.dataset.plnedit=x.id;w.querySelector("[data-plndid]").value=x.did||"";w.querySelector("[data-plnrx]").value=x.rx||"";w.querySelector("[data-plnld]").value=x.d||plnToday();w.querySelector("[data-plnlog]").textContent="💾 Ενημέρωση εγγραφής";w.querySelector("[data-plndid]").focus();return}
+  if(b.hasAttribute("data-plnldel")){if(!confirm("Διαγραφή αυτής της εγγραφής;"))return;P.log=P.log.filter(z=>z.id!==b.dataset.plnldel);save();planRerender(w);return}
+  if(b.hasAttribute("data-plnadd")){const i=w.querySelector("[data-plnnew]"),d=w.querySelector("[data-plnnewd]");const tx=i.value.trim();if(!tx){i.focus();return}P.steps.push({t:tx,d:d.value||"",done:false});P.updated=plnToday();save();planRerender(w);return}
   if(b.hasAttribute("data-plndel")){P.steps.splice(+b.dataset.plndel,1);save();planRerender(w);return}
   if(b.hasAttribute("data-plndone")){const x=P.steps[+b.dataset.plndone];if(x){x.done=b.checked;save();planRerender(w)}return}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.hasAttribute&&e.target.hasAttribute("data-plnnew")){e.preventDefault();const w=e.target.closest("[data-pln]");w&&w.querySelector("[data-plnadd]").click();}});
+function planRerender(w){const [t,id]=w.dataset.pln.split(":");const y=window.scrollY;w.outerHTML=planHTML(t,id);window.scrollTo(0,y);}
 /* ---- Σπερμοδιάγραμμα με δομημένες τιμές και όρια WHO 2021 (κατώτερα όρια αναφοράς, 5η εκατοστιαία θέση) ---- */
 const SEM_ROWS=[
  ["abst","Ημέρες αποχής","ημέρες","2-7",v=>v<2||v>7],
