@@ -1852,13 +1852,14 @@ const EXIDX=new Map(EXALL.map(([n,c])=>[exNorm(n),[n,c]]));
 const exToday=()=>new Date().toISOString().slice(0,10);
 const exFmt=d=>d?d.split("-").reverse().join("/"):"";
 let EXOPEN={};
-function examsHTML(t,id){
-  const r=recFind(t,id); if(!r) return "";
+function examsHTML(t,id,sub){
+  const r0=recFind(t,id); if(!r0) return "";
+  const r=sub?(r0.partner=r0.partner||{}):r0;
   const X=(r.exams||[]).map((x,i)=>({x,i}));
   const last=e=>[...(e.x.entries||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""))[0];
   X.sort((a,b)=>((last(b)||{}).d||"").localeCompare((last(a)||{}).d||""));
-  const key=t+":"+id;
-  return `<div class="card exw" data-exw="${key}"><h3>Εξετάσεις</h3>
+  const key=t+":"+id+(sub?":"+sub:"");
+  return `<div class="card exw" data-exw="${key}"><h3>${sub?"Εξετάσεις συζύγου / συντρόφου":"Εξετάσεις"}</h3>
   <p class="small muted">Επίλεξε εξέταση από τον κατάλογο (ονομασίες όπως στην ηλεκτρονική συνταγογράφηση). Αν δεν υπάρχει, γράψε την ελεύθερα: αποθηκεύεται ως σημείωση. Με «+ Επανάληψη» προσθέτεις νέα ημερομηνία στην ίδια εξέταση όσες φορές χρειάζεται.</p>
   <div class="exadd">
    <label class="f exn">Εξέταση<input data-exin="name" list="exdl" placeholder="Γράψε για αναζήτηση…" autocomplete="off"></label>
@@ -1881,8 +1882,19 @@ function examsHTML(t,id){
   </div>`;
 }
 function exDatalist(){if(document.getElementById("exdl"))return;const d=document.createElement("datalist");d.id="exdl";d.innerHTML=EXALL.map(([n,c])=>`<option value="${esc(n)}">${esc(c)}</option>`).join("");document.body.appendChild(d);}
-function exRerender(w){const [t,id]=w.dataset.exw.split(":");const y=window.scrollY;w.outerHTML=examsHTML(t,id);exDatalist();window.scrollTo(0,y);}
-function exRec(w){const [t,id]=w.dataset.exw.split(":");const r=recFind(t,id);if(r&&!r.exams)r.exams=[];return r;}
+function exRerender(w){const [t,id,sub]=w.dataset.exw.split(":");const y=window.scrollY;w.outerHTML=examsHTML(t,id,sub);exDatalist();window.scrollTo(0,y);}
+function exRec(w){const [t,id,sub]=w.dataset.exw.split(":");let r=recFind(t,id);if(r&&sub)r=r.partner=r.partner||{};if(r&&!r.exams)r.exams=[];return r;}
+/* ---- Καρτέλα συζύγου / συντρόφου μέσα στον φάκελο της γυναίκας ---- */
+let PTNOPEN={};
+function partnerHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner||{},key=t+":"+id;const has=!!(P.name||P.dob||P.amka||(P.exams||[]).length);const open=PTNOPEN[key]??has;
+  const ff=(k,l,type="text")=>`<label class="f" for="ptn_${k}">${l}<input id="ptn_${k}" data-ptf="${key}:${k}" type="${type}" value="${esc(P[k]||"")}"></label>`;
+  const age=P.dob?Math.floor((Date.now()-new Date(P.dob))/31557600000):"";
+  return `<details class="card ptn" data-ptn="${key}" ${open?"open":""} style="border-left:4px solid var(--teal,#2f7f7a)"><summary style="cursor:pointer"><h3 style="display:inline">👨 Σύζυγος / σύντροφος${P.name?`: ${esc(P.name)}`:""}</h3>${age?` <span class="chip">${age} ετών</span>`:""}${(P.exams||[]).length?` <span class="chip">${P.exams.length} εξετάσεις</span>`:""}</summary>
+   <div class="form" style="margin-top:10px">${ff("name","Ονοματεπώνυμο")}${ff("dob","Ημερομηνία γέννησης","date")}${ff("amka","ΑΜΚΑ")}${ff("phone","Τηλέφωνο","tel")}
+   <label class="f wide" for="ptn_notes">Σημειώσεις (ιστορικό, φάρμακα, ανδρολογικά)<textarea id="ptn_notes" data-ptf="${key}:notes" rows="2">${esc(P.notes||"")}</textarea></label></div>
+   ${examsHTML(t,id,"partner")}</details>`;}
+document.addEventListener("input",e=>{const el=e.target.closest&&e.target.closest("[data-ptf]");if(!el)return;const [t,id,k]=el.dataset.ptf.split(":");const r=recFind(t,id);if(!r)return;r.partner=r.partner||{};r.partner[k]=el.value;clearTimeout(window.__ptnT);window.__ptnT=setTimeout(save,600);});
+document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.ptn)PTNOPEN[d.dataset.ptn]=d.open;},true);
 function exAdd(r,name,entry){
   const k=exNorm(name),hit=EXIDX.get(k);const nm=hit?hit[0]:name.trim();
   let x=r.exams.find(e=>exNorm(e.name)===exNorm(nm));
@@ -2941,7 +2953,7 @@ function ptPane(p){
   ${nextHTML("ivf",p.id)}
   <div class="tabs">${p.cycles.map(x=>`<button class="tab${x.id===CURC?" on":""}" data-cyc="${x.id}">${esc(x.label||"Κύκλος")}</button>`).join("")}<button class="tab" id="addCyc">+ Νέος κύκλος</button></div>
   ${c?cyclePane(p,c):`<p class="muted">Δεν υπάρχει κύκλος. Πάτησε «+ Νέος κύκλος».</p>`}
-  ${examsHTML("ivf",p.id)}${photosHTML("ivf",p.id)}
+  ${examsHTML("ivf",p.id)}${partnerHTML("ivf",p.id)}${photosHTML("ivf",p.id)}
   <div class="row" style="margin-top:18px"><button class="btn danger" id="delPt">Διαγραφή φακέλου</button></div>`;
 }
 function cyclePane(p,c){
@@ -3235,7 +3247,7 @@ function vPreg(p){
     const lrow=(k,l)=>{const R=pv(p,"labs."+k+".r")||[];return `<div class="pg-tr"><span class="pg-tl">${esc(l)}</span><input data-pf="labs.${k}.v" placeholder="Αποτέλεσμα" value="${esc(pv(p,"labs."+k+".v")||"")}"><input data-pf="labs.${k}.d" type="date" value="${esc(pv(p,"labs."+k+".d")||"")}" aria-label="Ημερομηνία"><button class="pg-add" data-lrep="${k}" title="Προσθήκη επανάληψης" aria-label="Προσθήκη επανάληψης για ${esc(l)}">${pgSvg("plus",16)}</button></div>${R.map((x,n)=>`<div class="pg-tr rep"><span class="pg-tl">↳ ${n+2}η μέτρηση</span><input data-pf="labs.${k}.r.${n}.v" placeholder="Αποτέλεσμα" value="${esc(x.v||"")}"><input data-pf="labs.${k}.r.${n}.d" type="date" value="${esc(x.d||"")}" aria-label="Ημερομηνία"><button class="pg-add del" data-lrdel="${k}.${n}" aria-label="Διαγραφή μέτρησης">${pgSvg("x",14)}</button></div>`).join("")}`};
     const X=p.labx||[];
     body=`<div class="pg-lbar"><button class="btn pri big" data-plsheet>${pgSvg("plus",18)} Νέο αποτέλεσμα</button><div class="seg2 sm"><button class="${labAll?"on":""}" data-labf="1">Όλες</button><button class="${labAll?"":"on"}" data-labf="0">Μόνο συμπληρωμένες</button></div></div><p class="pg-hint">${pgSvg("info",14)}<span>Για εξέταση που επαναλαμβάνεται (π.χ. γενική ούρων, ιολογικός), πατήστε <b>+</b> δίπλα της για νέα μέτρηση με δική της ημερομηνία.</span></p>`+(LABS.map(([h,rows])=>{const rr=labAll?rows:rows.filter(([k])=>pv(p,"labs."+k+".v")||(pv(p,"labs."+k+".r")||[]).length);return rr.length?`<div class="pg-box"><h3>${esc(h)}</h3><div class="pg-tbl">${rr.map(([k,l])=>lrow(k,l)).join("")}</div></div>`:""}).join("")||(labAll?"":`<p class="pg-note">Δεν υπάρχουν ακόμα αποτελέσματα. Πατήστε «Νέο αποτέλεσμα».</p>`))+
-    `<div class="pg-box"><h3>Άλλες εξετάσεις</h3><div class="pg-tbl">${X.map((x,n)=>`<div class="pg-tr"><input class="pg-tl" data-pf="labx.${n}.n" placeholder="Όνομα εξέτασης" value="${esc(x.n||"")}"><input data-pf="labx.${n}.v" placeholder="Αποτέλεσμα" value="${esc(x.v||"")}"><input data-pf="labx.${n}.d" type="date" value="${esc(x.d||"")}" aria-label="Ημερομηνία"><button class="pg-add del" data-lxdel="${n}" aria-label="Διαγραφή">${pgSvg("x",14)}</button></div>`).join("")}</div><button class="btn" data-lxadd>${pgSvg("plus",16)} Προσθήκη εξέτασης</button></div>`+examsHTML("preg",p.id);
+    `<div class="pg-box"><h3>Άλλες εξετάσεις</h3><div class="pg-tbl">${X.map((x,n)=>`<div class="pg-tr"><input class="pg-tl" data-pf="labx.${n}.n" placeholder="Όνομα εξέτασης" value="${esc(x.n||"")}"><input data-pf="labx.${n}.v" placeholder="Αποτέλεσμα" value="${esc(x.v||"")}"><input data-pf="labx.${n}.d" type="date" value="${esc(x.d||"")}" aria-label="Ημερομηνία"><button class="pg-add del" data-lxdel="${n}" aria-label="Διαγραφή">${pgSvg("x",14)}</button></div>`).join("")}</div><button class="btn" data-lxadd>${pgSvg("plus",16)} Προσθήκη εξέτασης</button></div>`+examsHTML("preg",p.id)+partnerHTML("preg",p.id);
   }else if(pTab==="us"){
     const ua=parseFloat(String(pv(p,"us.t3_ua")||"").replace(",",".")),mca=parseFloat(String(pv(p,"us.t3_mca")||"").replace(",","."));
     body=USS.map(([h,rows])=>`<div class="pg-box"><h3>${esc(h)}</h3><div class="pg-2c">${rows.map(([k,l,t])=>fld(p,"us."+k,l,t)).join("")}</div>${h.startsWith("Υπερηχογράφημα 3ου")?`<div class="pg-calc" id="pcpr">${ua&&mca?`CPR (MCA/UA) = <b>${(mca/ua).toFixed(2)}</b>`:"Το CPR υπολογίζεται αυτόματα από τα PI."}</div>`:""}</div>`).join("");
@@ -3449,7 +3461,7 @@ function pageGyn(id){
    ${T("info.notes","Σημειώσεις",i.notes)}</div></div>
   ${gyHistHTML(p)}
   ${gyCritHTML(p)}
-  ${examsHTML("gyn",p.id)}${photosHTML("gyn",p.id)}
+  ${examsHTML("gyn",p.id)}${partnerHTML("gyn",p.id)}${photosHTML("gyn",p.id)}
   <div class="row" style="margin-top:18px"><button class="btn danger" id="gyDel">Διαγραφή καρτέλας</button></div></div>`;
 }
 function gyVisitForm(p,v){
