@@ -1957,7 +1957,7 @@ function semenHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner
   const dd=d=>d?d.split("-").reverse().join("/"):"";
   const rows=SEM_ROWS.filter(([k])=>L.some(({x})=>x[k]!=null&&x[k]!=="")||["vol","conc","total","pr","tm","morph","vit","ph"].includes(k));
   return `<div class="card sem" data-sem="${key}"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">Σπερμοδιάγραμμα <span class="small muted" style="font-weight:400">· όρια WHO 2021</span></h3><button class="btn sm pri" data-semnew>+ Νέο σπερμοδιάγραμμα</button></div>
-  ${L.length?`<div class="tblwrap" style="margin-top:10px"><table class="semt"><thead><tr><th>Παράμετρος</th>${L.map(({x,i})=>`<th style="text-align:center">${dd(x.d)}${x.lab?`<div class="small muted" style="font-weight:400">${esc(x.lab)}</div>`:""}<button class="btn sm ghost" data-semedit="${i}" style="margin-top:4px">Επεξ.</button></th>`).join("")}<th>WHO 2021</th></tr></thead><tbody>
+  ${L.length?`<div class="tblwrap" style="margin-top:10px"><table class="semt"><thead><tr><th>Παράμετρος</th>${L.map(({x,i})=>`<th style="text-align:center">${dd(x.d)}${x.lab?`<div class="small muted" style="font-weight:400">${esc(x.lab)}</div>`:""}<button class="btn sm ghost" data-semedit="${i}" style="margin-top:4px">Επεξ.</button><button class="btn sm ghost" data-semdel="${i}" style="margin-top:4px" aria-label="Διαγραφή">✕</button></th>`).join("")}<th>WHO 2021</th></tr></thead><tbody>
    ${rows.map(([k,l,u,ref,low])=>`<tr><th style="font-weight:500">${l}${u?` <span class="small muted">(${u})</span>`:""}</th>${L.map(({x})=>{const v=x[k],n=semNum(v),bad=low&&n!=null&&low(n);return `<td style="text-align:center;${bad?"color:var(--crit,#c0392b);font-weight:700":""}">${v==null||v===""?"–":esc(semFmt(v))}${bad?" ↓":""}</td>`}).join("")}<td class="small muted">${esc(ref)}</td></tr>`).join("")}
    </tbody></table></div>
    ${L.map(({x})=>x.notes?`<p class="small" style="margin:8px 0 0"><b>${dd(x.d)}:</b> ${esc(x.notes)}</p>`:"").join("")}
@@ -1974,7 +1974,7 @@ function semForm(t,id,i){const r=recFind(t,id);const P=r.partner=r.partner||{};P
   const dl=$("#semDel");if(dl)dl.onclick=()=>{if(!confirm("Διαγραφή αυτού του σπερμοδιαγράμματος;"))return;P.semen.splice(i,1);save();closeDlg();semRerender(t,id)}}
 function semRerender(t,id){const w=document.querySelector(`[data-sem="${t}:${id}"]`);if(!w)return;const y=window.scrollY;w.outerHTML=semenHTML(t,id);window.scrollTo(0,y)}
 document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-sem]");if(!w)return;const [t,id]=w.dataset.sem.split(":");const b=e.target.closest("button");if(!b)return;
-  if(b.hasAttribute("data-semnew"))semForm(t,id,null);else if(b.hasAttribute("data-semedit"))semForm(t,id,+b.dataset.semedit)});
+  if(b.hasAttribute("data-semnew"))semForm(t,id,null);else if(b.hasAttribute("data-semedit"))semForm(t,id,+b.dataset.semedit);else if(b.hasAttribute("data-semdel")){const r=recFind(t,id),P=r&&r.partner;if(!P||!P.semen)return;const i=+b.dataset.semdel,x=P.semen[i];if(!x||!confirm("Διαγραφή του σπερμοδιαγράμματος "+(x.d||"").split("-").reverse().join("/")+";"))return;P.semen.splice(i,1);save();semRerender(t,id)}});
 /* ---- Καρτέλα συζύγου / συντρόφου μέσα στον φάκελο της γυναίκας ---- */
 let PTNOPEN={};
 function partnerHTML(t,id){const r=recFind(t,id);if(!r)return "";const P=r.partner||{},key=t+":"+id;const has=!!(P.name||P.dob||P.amka||(P.exams||[]).length);const open=PTNOPEN[key]??true;
