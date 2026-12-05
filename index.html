@@ -3088,6 +3088,7 @@ function bindTracker(){
   $("#ptSearch").oninput=e=>{$("#ptList").innerHTML=ptListHTML(e.target.value);ptBind();};
   $("#ptType").onchange=e=>{TRKF=e.target.value;refreshTracker();};
   $("#newPt").onclick=newPatientDlg;
+  if(typeof BOC_PEND!=="undefined"&&BOC_PEND&&MODE!=="cloud-locked"){const c=BOC_PEND;BOC_PEND="";history.replaceState(null,"",location.pathname+location.hash);setTimeout(()=>bocImportDlg(c),60);}
   $("#cfgBtn").onclick=cfgForm;
   $("#bkCopy").onclick=async()=>{const t=JSON.stringify(DB);try{await navigator.clipboard.writeText(t);$("#bkMsg").textContent="Αντιγράφηκε (μη κρυπτογραφημένο). Φύλαξέ το σε ασφαλές σημείο.";}catch(e){openDlg(`<h3 style="margin-top:0">Αντίγραφο ασφαλείας</h3><p class="small">Επίλεξε και αντίγραψε το κείμενο. Δεν είναι κρυπτογραφημένο.</p><textarea readonly>${esc(t)}</textarea><div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="closeDlg()">Κλείσιμο</button></div>`);}};
   $("#bkRestore").onclick=()=>{openDlg(`<h3 style="margin-top:0">Επαναφορά</h3><p class="small">Επικόλλησε το αντίγραφο ή διάλεξε αρχείο .json/.txt. Οι φάκελοι του αντιγράφου θα αντικαταστήσουν τους τρέχοντες.</p><input type="file" id="rsFile" accept=".json,.txt"><textarea id="rsTxt" style="margin-top:8px"></textarea><p class="small" id="rsMsg" style="color:var(--crit)"></p><div class="row" style="justify-content:flex-end"><button class="btn" onclick="closeDlg()">Ακύρωση</button><button class="btn pri" id="rsGo">Επαναφορά</button></div>`);
