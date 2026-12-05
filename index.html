@@ -2153,7 +2153,7 @@ function nextHTML(t,id){
   </div>
   <div class="row nvq"><button class="btn sm ${NV_CAL[key]?"pri":""}" data-nvcal>📅 ${NV_CAL[key]?"Κλείσιμο ημερολογίου":"Επιλογή από ημερολόγιο"}</button></div>
   ${NV_CAL[key]?nvCalHTML(key,NV_CAL[key],n.d):""}
-  <div class="row nvq"><span class="small muted">Γρήγορα:</span>${[["+1 εβδ.",7],["+2 εβδ.",14],["+4 εβδ.",28],["+3 μήνες",91],["+6 μήνες",182],["+1 έτος",365]].map(([l,d])=>`<button class="btn sm" data-nvadd="${d}">${l}</button>`).join("")}${n.d?`<button class="btn sm ghost" data-nvclr>Καθαρισμός</button>`:""}</div>
+  <div class="row nvq"><span class="small muted">Γρήγορα:</span>${[["+1 εβδ.",7],["+2 εβδ.",14],["+4 εβδ.",28],["+3 μήνες",91],["+6 μήνες",182],["+1 έτος",365]].map(([l,d])=>`<button class="btn sm" data-nvadd="${d}">${l}</button>`).join("")}${n.d?`<button class="btn sm ghost" data-nvclr title="Ακύρωση της επόμενης επίσκεψης">✕ Ακύρωση ραντεβού</button>`:""}</div>
   ${n.d?`<div class="row nvq"><button class="btn sm" data-nvics>📱 Προσθήκη στο ημερολόγιο iPhone / Apple</button></div>`:""}
   ${!n.d&&cur&&cur.src==="visit"?`<p class="small muted">Από την τελευταία επίσκεψη: επανεξέταση ${exFmt(cur.d)}.</p>`:""}`}</div>`;
 }
@@ -3786,12 +3786,13 @@ function gyVisitForm(p,v){
   const dl=$("#gvDel");if(dl)dl.onclick=()=>{p.visits=p.visits.filter(x=>x.id!==v.id);save();closeDlg();gyRender();};
 }
 /* Διαγραφή επίσκεψης με ✕ (γυναικολογικό & εξωσωματική) */
+function visNvAsk(t,r){const n=r.nextv;if(!n||!n.d)return;if(confirm("Υπάρχει και προγραμματισμένη επόμενη επίσκεψη στις "+n.d.split("-").reverse().join("/")+(n.why?" ("+n.why+")":"")+".\nΝα ακυρωθεί κι αυτή;")){const g=n.gid;delete r.nextv;try{gcForget(t,r.id,g)}catch(e){}}}
 document.addEventListener("click",e=>{
   const g=e.target.closest&&e.target.closest("[data-gyvdel]");
   if(g){const id=g.dataset.gyvdel;const p=(DB.gyn||[]).find(x=>(x.visits||[]).some(v=>v.id===id));if(!p)return;const v=p.visits.find(x=>x.id===id);
-    if(!confirm("Διαγραφή της επίσκεψης "+gyFmtD(v.d)+(v.reason?" ("+v.reason+")":"")+";"))return;p.visits=p.visits.filter(x=>x.id!==id);save();gyRender();return}
+    if(!confirm("Διαγραφή της επίσκεψης "+gyFmtD(v.d)+(v.reason?" ("+v.reason+")":"")+";"))return;p.visits=p.visits.filter(x=>x.id!==id);visNvAsk("gyn",p);save();gyRender();return}
   const f=e.target.closest&&e.target.closest("[data-evdel]");
-  if(f){const id=f.dataset.evdel;for(const p of DB.patients)for(const c of (p.cycles||[])){const v=(c.visits||[]).find(x=>x.id===id);if(v){if(!confirm("Διαγραφή της επίσκεψης "+(v.date||"").split("-").reverse().join("/")+";"))return;c.visits=c.visits.filter(x=>x.id!==id);save();refreshTracker();return}}}
+  if(f){const id=f.dataset.evdel;for(const p of DB.patients)for(const c of (p.cycles||[])){const v=(c.visits||[]).find(x=>x.id===id);if(v){if(!confirm("Διαγραφή της επίσκεψης "+(v.date||"").split("-").reverse().join("/")+";"))return;c.visits=c.visits.filter(x=>x.id!==id);visNvAsk("ivf",p);save();refreshTracker();return}}}
 });
 function gyRender(){const id=(location.hash||"").slice(4),y=window.scrollY;$("#view").innerHTML=pageGyn(id);gyBind(id);window.scrollTo(0,y);}
 function gyBind(id){
