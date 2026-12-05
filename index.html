@@ -3597,12 +3597,65 @@ async function bocImportCode(){const code=($("#biCode").value||"").trim().toUppe
 async function bocListLinked(){const el=$("#biList");if(!el)return;try{const q=await BOC.db.collection("doctors").doc(BOC.user.uid).collection("patients").get();const L=q.docs.map(d=>({pid:d.id,...d.data()})).filter(x=>!bocFind(x.pid));
     el.innerHTML=L.length?`<p class="small"><b>Ήδη συνδεδεμένες ασθενείς χωρίς φάκελο:</b></p>`+L.map(x=>`<div class="row" style="justify-content:space-between;gap:8px;margin:4px 0"><span>${esc(x.name||"Ασθενής")}</span><button class="btn sm" data-bpid="${esc(x.pid)}" data-bnm="${esc(x.name||"")}">Δημιουργία φακέλου</button></div>`).join(""):"";
     el.querySelectorAll("[data-bpid]").forEach(b=>b.onclick=()=>bocNewFolder(b.dataset.bpid,b.dataset.bnm,$("#biTy").value));}catch(e){}}
+/* ---- Κύκλος της ασθενούς (από Baby O’Clock): τροχός με περίοδο, γόνιμες ημέρες, ωορρηξία, επόμενη περίοδο ---- */
+function bocCycleHTML(S){
+  if(!S||!S.period||!(S.period.starts||[]).length)return "";
+  const P=S.period,st=[...P.starts].sort(),D=s=>new Date(s+"T12:00:00"),ymd=d=>d.toISOString().slice(0,10),add=(s,n)=>{const d=D(s);d.setDate(d.getDate()+n);return ymd(d)},diff=(a,b)=>Math.round((D(b)-D(a))/864e5);
+  const lens=[];for(let i=1;i<st.length;i++){const d=diff(st[i-1],st[i]);if(d>=15&&d<=60)lens.push(d);}
+  const L=Math.round(+P.avgLen||(lens.length?lens.slice(-6).reduce((a,b)=>a+b,0)/Math.min(6,lens.length):28))||28,B=Math.round(+P.avgBleed||5)||5;
+  const last=st[st.length-1],today=ymd(new Date()),cd=diff(last,today)+1;
+  const ov=Math.max(8,L-14),fs=Math.max(1,ov-5),fe=Math.min(L,ov+1);
+  const nextP=add(last,L),ovD=add(last,ov-1),fsD=add(last,fs-1),feD=add(last,fe-1);
+  const late=cd>L,lateBy=cd-L;
+  const days=P.days||{},ends=P.ends||{};
+  const lhPos=Object.entries(days).filter(([d,x])=>d>=last&&x&&(x.lh==="+"||x.lh==="pos"||x.lh===true||/θετ|pos|\+/i.test(String(x.lh||"")))).map(([d])=>d).sort();
+  const temps=Object.entries(days).filter(([d,x])=>d>=last&&x&&x.temp).map(([d,x])=>[d,+String(x.temp).replace(",",".")]).filter(x=>x[1]>30).sort();
+  const muc=Object.entries(days).filter(([d,x])=>d>=last&&x&&x.mucus).map(([d,x])=>[d,x.mucus]).sort();
+  const pain=Object.entries(days).filter(([d,x])=>d>=last&&x&&x.pain).map(([d,x])=>[d,x.pain]).sort();
+  const spread=lens.length>=3?Math.max(...lens.slice(-6))-Math.min(...lens.slice(-6)):null;
+  /* τροχός */
+  const N=Math.max(L,late?cd:L),R=88,cx=110,cy=110,seg=[];
+  const kind=i=>i<=B?"per":(i>=fs&&i<=fe?(i===ov?"ov":"fer"):(i<fs?"fol":"lut"));
+  const col={per:"#d9485f",fer:"#3aa17e",ov:"#1f7a5a",fol:"#e9edf2",lut:"#f3e9d8",late:"#f5c2c7"};
+  for(let i=1;i<=N;i++){const a0=(i-1)/N*2*Math.PI-Math.PI/2,a1=i/N*2*Math.PI-Math.PI/2-0.012;const k=i>L?"late":kind(i);
+    const x0=cx+R*Math.cos(a0),y0=cy+R*Math.sin(a0),x1=cx+R*Math.cos(a1),y1=cy+R*Math.sin(a1);
+    seg.push(`<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${col[k]}" stroke-width="22" fill="none"><title>Ημέρα ${i}: ${add(last,i-1).split("-").reverse().join("/")}</title></path>`);}
+  const ta=(Math.min(cd,N)-0.5)/N*2*Math.PI-Math.PI/2;const tx=cx+(R+20)*Math.cos(ta),ty=cy+(R+20)*Math.sin(ta),tx2=cx+(R-16)*Math.cos(ta),ty2=cy+(R-16)*Math.sin(ta);
+  const mk=(d,clr,sym)=>{const i=diff(last,d)+1;if(i<1||i>N)return "";const a=(i-0.5)/N*2*Math.PI-Math.PI/2;return `<text x="${(cx+R*Math.cos(a)).toFixed(1)}" y="${(cy+R*Math.sin(a)+4).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="${clr}">${sym}</text>`;};
+  const svg=`<svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="Κύκλος της ασθενούς">${seg.join("")}
+   ${lhPos.map(d=>mk(d,"#fff","LH")).join("")}
+   ${cd>=1&&cd<=N?`<line x1="${tx2.toFixed(1)}" y1="${ty2.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="#222" stroke-width="3" stroke-linecap="round"/><circle cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" r="5" fill="#222"/>`:""}
+   <text x="110" y="98" text-anchor="middle" font-size="12" fill="#666">Ημέρα κύκλου</text>
+   <text x="110" y="128" text-anchor="middle" font-size="30" font-weight="700" fill="${late?"#b42318":"#222"}">${cd>0?cd:"–"}</text>
+   <text x="110" y="146" text-anchor="middle" font-size="11" fill="#666">από ~${L}</text></svg>`;
+  const f=d=>d.split("-").reverse().join("/");
+  const phase=late?`<b style="color:#b42318">Καθυστέρηση ${lateBy} ${lateBy===1?"ημέρα":"ημέρες"}</b> (αναμενόταν ${f(nextP)}). Σκέψου β-hCG αν είναι σχετικό.`:cd<=B?"Περίοδος":cd<fs?"Ωοθυλακική φάση":cd<=fe?(cd===ov?"<b>Πιθανή ημέρα ωορρηξίας</b>":"<b>Γόνιμο παράθυρο</b>"):"Ωχρινική φάση";
+  const row=(k,v)=>v?`<tr><th style="text-align:left;font-weight:500;color:var(--muted,#666);padding:3px 10px 3px 0;white-space:nowrap">${k}</th><td style="padding:3px 0">${v}</td></tr>`:"";
+  const hist=st.slice(-7).map((s,i,a)=>{const n=a[i+1];return `<tr><td class="mono">${f(s)}</td><td class="mono">${ends[s]?(diff(s,ends[s])+1)+" ημ.":"–"}</td><td class="mono">${n?diff(s,n)+" ημ.":"<i>τρέχων</i>"}</td></tr>`}).reverse().join("");
+  return `<details open class="boccyc" style="margin:10px 0;border:1px solid var(--line,#e5e5e5);border-radius:10px;padding:8px 12px"><summary style="cursor:pointer;font-weight:700">🔄 Ο κύκλος της ασθενούς</summary>
+   <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin-top:8px">${svg}
+   <div style="flex:1;min-width:240px"><p style="margin:0 0 6px">Σήμερα: ${phase}</p><table class="small" style="border-collapse:collapse">
+    ${row("Τελευταία περίοδος",`<b>${f(last)}</b>${ends[last]?" έως "+f(ends[last]):""}`)}
+    ${row("Γόνιμες ημέρες",`<b style="color:#1f7a5a">${f(fsD)} έως ${f(feD)}</b>`)}
+    ${row("Πιθανή ωορρηξία",`<b style="color:#1f7a5a">${f(ovD)}</b> (ημέρα ${ov})`)}
+    ${row("Επόμενη περίοδος",`<b style="color:#d9485f">${f(nextP)}</b>`)}
+    ${row("Μέση διάρκεια κύκλου",L+" ημέρες"+(spread!=null?` <span class="muted">(διακύμανση ${spread} ημ.${spread>7?", <b>ακανόνιστος</b>":""})</span>`:""))}
+    ${row("Μέση διάρκεια περιόδου",B+" ημέρες")}
+    ${row("Τεστ ωορρηξίας θετικά",lhPos.map(f).join(", "))}
+    ${row("Θερμοκρασία (BBT)",temps.length?temps.slice(-6).map(([d,t])=>f(d).slice(0,5)+": "+t.toFixed(2)+"°").join(" · "):"")}
+    ${row("Τραχηλική βλέννη",muc.slice(-4).map(([d,m])=>f(d).slice(0,5)+": "+esc(String(m))).join(" · "))}
+    ${row("Πόνος",pain.slice(-4).map(([d,m])=>f(d).slice(0,5)+": "+esc(String(m))).join(" · "))}
+   </table>
+   <div class="small" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${col.per}"></i> Περίοδος</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${col.fer}"></i> Γόνιμες</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${col.ov}"></i> Ωορρηξία</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${col.lut};border:1px solid #ddd"></i> Ωχρινική</span><span>● Σήμερα</span></div></div></div>
+   ${hist?`<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Ιστορικό κύκλων (${Math.min(7,st.length)})</summary><table class="small" style="margin-top:4px"><thead><tr><th>Έναρξη</th><th>Περίοδος</th><th>Κύκλος</th></tr></thead><tbody>${hist}</tbody></table></details>`:""}
+   <p class="small muted" style="margin:6px 0 0">Εκτίμηση με τη μέθοδο ημερολογίου (ωορρηξία ~14 ημέρες πριν την επόμενη περίοδο), από τις καταγραφές της στο Baby O’Clock. Δεν αντικαθιστά υπερηχογραφική παρακολούθηση ή ορμονικό έλεγχο.</p></details>`;
+}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-bocgo]");if(!a)return;e.preventDefault();{const b=document.querySelector('[data-gytab="boc"]');if(b)b.click();}const c=document.getElementById("bocCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});});
 function bocMount(){const el=$("#bocCard");if(!el)return;const cur=bocCur();if(!cur)return;const p=cur.r;bocInit();
   const h=`<h3>📱 Baby O’Clock της ασθενούς</h3>`;const err=BOC.err?`<p class="small" style="color:var(--crit,#b42318)">${esc(BOC.err)}</p>`:"";const fl=BOC.flash?`<p class="small" style="color:var(--teal,#127a6a)">${esc(BOC.flash)}</p>`:"";BOC.flash="";
   if(!BOC.app){el.innerHTML=h+`<p class="small muted">Χρειάζεται σύνδεση στο ίντερνετ.</p>`;return;}
   if(!BOC.ready){el.innerHTML=h+`<p class="small muted">Φόρτωση…</p>`;return;}
-  if(!BOC.user){el.innerHTML=h+(p.bocSnap?`<p class="small muted">Αποθηκευμένη καρτέλα από το Baby O’Clock (${new Date(p.bocSnap.updatedMs).toLocaleString("el-GR")}). Συνδέσου για ενημέρωση.</p>`+bocFull(p.bocSnap):"")+`${p.boc?`<div class="callout" style="margin:6px 0;background:#efe8fb;border-color:#cdbcf0"><p class="small"><b>Η ασθενής χρησιμοποιεί το Baby O’Clock.</b> Για να δεις εδώ ό,τι καταγράφει (περιόδους και επόμενη περίοδο, φάρμακα, συμπτώματα, σημεία κινδύνου, υπέρηχους, ανάκαμψη, πίεση/σάκχαρο), συνδέσου <b>μία φορά</b> ως γιατρός με το κουμπί από κάτω.</p></div>`:`<p class="small">Σύνδεσε τον φάκελο με την εφαρμογή της ασθενούς: της στέλνεις οδηγίες, αγωγή, ραντεβού και υπερήχους, και βλέπεις τα συμπτώματα και τις καταγραφές της. Συνδέσου μία φορά στο Baby O’Clock ως γιατρός.</p>`}
+  if(!BOC.user){el.innerHTML=h+(p.bocSnap?`<p class="small muted">Αποθηκευμένη καρτέλα από το Baby O’Clock (${new Date(p.bocSnap.updatedMs).toLocaleString("el-GR")}). Συνδέσου για ενημέρωση.</p>`+bocCycleHTML(p.bocSnap)+bocFull(p.bocSnap):"")+`${p.boc?`<div class="callout" style="margin:6px 0;background:#efe8fb;border-color:#cdbcf0"><p class="small"><b>Η ασθενής χρησιμοποιεί το Baby O’Clock.</b> Για να δεις εδώ ό,τι καταγράφει (περιόδους και επόμενη περίοδο, φάρμακα, συμπτώματα, σημεία κινδύνου, υπέρηχους, ανάκαμψη, πίεση/σάκχαρο), συνδέσου <b>μία φορά</b> ως γιατρός με το κουμπί από κάτω.</p></div>`:`<p class="small">Σύνδεσε τον φάκελο με την εφαρμογή της ασθενούς: της στέλνεις οδηγίες, αγωγή, ραντεβού και υπερήχους, και βλέπεις τα συμπτώματα και τις καταγραφές της. Συνδέσου μία φορά στο Baby O’Clock ως γιατρός.</p>`}
    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri sm" onclick="bocGoogle()">Σύνδεση με Google</button></div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="bocEm" type="email" placeholder="email" autocomplete="email"><input id="bocPw" type="password" placeholder="κωδικός" autocomplete="current-password"><button class="btn sm" onclick="bocEmail(false)">Σύνδεση</button><button class="btn sm" onclick="bocEmail(true)">Νέος λογαριασμός</button></div>${err}`;return;}
   if(!p.boc){el.innerHTML=h+`<p class="small">Ζήτησε από την ασθενή τον κωδικό σύνδεσης: στο Baby O’Clock, <b>Άλλα → Ο γιατρός μου → Δημιουργία κωδικού</b>.</p>
@@ -3610,7 +3663,7 @@ function bocMount(){const el=$("#bocCard");if(!el)return;const cur=bocCur();if(!
    <p class="small muted" style="margin:8px 0 0">Συνδεδεμένος ως ${esc(BOC.user.email||"")} · <a href="#" onclick="BOC.auth.signOut();return false">αποσύνδεση</a></p>`;return;}
   const pid=p.boc.pid;if(!(pid in BOC.sum)){BOC.sum[pid]=null;bocLoad(pid);}const SS=BOC.sum[pid]&&BOC.sum[pid].updatedMs?BOC.sum[pid]:(p.bocSnap||BOC.sum[pid]);
   const c=bocCyc(),hasV=c&&c.visits&&c.visits.length,sent=BOC.sent[pid]||[],lp=bocLastPlan(),nx=bocNext();
-  el.innerHTML=h+`<p class="small" style="margin:0 0 6px">Συνδεδεμένη: <b>${esc(p.boc.name||"ασθενής")}</b> από ${bocFmt(new Date(p.boc.since).toISOString())}</p>${bocSummary(SS)}${bocFull(SS)}
+  el.innerHTML=h+`<p class="small" style="margin:0 0 6px">Συνδεδεμένη: <b>${esc(p.boc.name||"ασθενής")}</b> από ${bocFmt(new Date(p.boc.since).toISOString())}</p>${bocSummary(SS)}${SS&&SS.preg?"":bocCycleHTML(SS)}${bocFull(SS)}
    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px">
     <button class="btn pri sm" onclick="bocSendPlan()" ${lp?"":"disabled"} title="Η πιο πρόσφατη εγγραφή του Πλάνου">Αποστολή οδηγιών & αγωγής${lp?" ("+bocFmt(lp.d)+")":""}</button>
     <button class="btn sm" onclick="bocSendAppt()" ${nx?"":"disabled"}>Αποστολή ραντεβού${nx?" ("+bocFmt(nx.d)+")":""}</button>
