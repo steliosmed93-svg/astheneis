@@ -495,6 +495,7 @@ details.acc summary{cursor:pointer;padding:11px 0;font-weight:600}
 .pgsh .pg-usf{border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;margin:4px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}.pgsh .pg-usf legend{font-weight:700;font-size:13px;padding:0 4px;color:var(--accent)}.pgsh .pg-usf .wide{grid-column:1/-1}.pgsh .pg-usf select{width:100%}
 
 @media print{.gy-tab[hidden]{display:block!important}.gy-tabs{display:none!important}}
+.bocchip{background:#efe8fb!important;color:#5b3fa8!important;border-color:#cdbcf0!important;text-decoration:none;font-weight:600}
 .gy-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:14px 0;position:sticky;top:62px;z-index:6;backdrop-filter:blur(10px)}
 .gy-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:13.5px;font-weight:600;border:0;background:none;padding:10px 6px;border-radius:8px;cursor:pointer;color:var(--muted);text-align:center;line-height:1.15}
 .gy-tabs button.on{background:var(--surface);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -2810,7 +2811,9 @@ async function flushCloud(){
   try{
     const col=FS.collection("users").doc(USER.uid).collection("patients"); const ids=new Set();
     for(const p of [...DB.patients,...(DB.preg||[]).map(x=>({...x,_k:"preg"})),...(DB.gyn||[]).map(x=>({...x,_k:"gyn"}))]){ids.add(p.id);const s=JSON.stringify(p);if(LAST[p.id]!==s){const e=await encObj(p);await col.doc(p.id).set({...e,updated:firebase.firestore.FieldValue.serverTimestamp()});LAST[p.id]=s;}}
-    for(const id of Object.keys(LAST)) if(!ids.has(id)){await col.doc(id).delete();delete LAST[id];}
+    const gone=Object.keys(LAST).filter(id=>!ids.has(id));
+    if(gone.length&&(ids.size===0||gone.length>=3)){console.warn("Ασφάλεια: δεν διαγράφονται μαζικά φάκελοι",gone.length);}
+    else for(const id of gone){await col.doc(id).delete();delete LAST[id];}
     const cs=JSON.stringify(DB.cfg); if(cs!==LASTCFG){const e=await encObj(DB.cfg);await FS.collection("users").doc(USER.uid).update({cfgEnc:e});LASTCFG=cs;}
     SYNC="Αποθηκεύτηκε "+new Date().toLocaleTimeString("el-GR",{hour:"2-digit",minute:"2-digit"});
   }catch(e){SYNC="Σφάλμα αποθήκευσης ("+(e.code||e.message)+"). Οι αλλαγές θα ξαναδοκιμαστούν.";setTimeout(queueCloud,5000);}
@@ -2967,7 +2970,7 @@ function ptListHTML(q){
   const rows=[...G.values()].map(L=>{L.sort((a,b)=>ptPrio(a)-ptPrio(b));return L;})
     .filter(L=>(TRKF==="all"||L.some(x=>x.t===TRKF))&&(!qq||L.some(x=>x.name.toLowerCase().includes(qq))));
   return rows.map(L=>{const m=(TRKF!=="all"&&L.find(x=>x.t===TRKF))||L[0];const on=L.some(x=>x.t==="ivf"&&x.id===CUR)&&(location.hash||"").slice(1)==="tracker";const dn=L.every(x=>x.r&&x.r.closed);
-    return `<button class="pt${on?" on":""}${dn?" done":""}" data-pt="${m.id}" data-pk="${m.t}"><span><b>${esc(m.name)}</b><br>${L.map(x=>`<span class="chip ${x.r&&x.r.closed?"ok":PT_CHIP[x.t][0]}" style="font-size:11px;padding:1px 7px;margin-right:3px">${x.r&&x.r.closed?"✓ ":""}${PT_CHIP[x.t][1]}</span>`).join("")} <span class="small muted">${esc(m.sub||"")}</span>${(()=>{const N=L.map(x=>nvOf(x.t,x.r)).filter(Boolean).sort((a,b)=>a.d.localeCompare(b.d))[0];return N?`<br><span class="chip ${nvCls(N.d)}" style="font-size:11px;padding:1px 7px;margin-top:3px">📅 ${nvShort(N.d)}${N.tm?" "+esc(N.tm):""} · ${nvRel(N.d)}</span>`:""})()}</span><span class="pill-n">${esc(m.n)}</span></button>`;}).join("")||`<p class="muted small">Κανένας ασθενής.</p>`;
+    return `<button class="pt${on?" on":""}${dn?" done":""}" data-pt="${m.id}" data-pk="${m.t}"><span><b>${esc(m.name)}</b><br>${L.map(x=>`<span class="chip ${x.r&&x.r.closed?"ok":PT_CHIP[x.t][0]}" style="font-size:11px;padding:1px 7px;margin-right:3px">${x.r&&x.r.closed?"✓ ":""}${PT_CHIP[x.t][1]}</span>`).join("")}${L.some(x=>x.r&&x.r.boc)?`<span class="chip bocchip" title="Η ασθενής χρησιμοποιεί την εφαρμογή Baby O’Clock" style="font-size:11px;padding:1px 7px;margin-right:3px">📱 Baby O’Clock</span>`:""} <span class="small muted">${esc(m.sub||"")}</span>${(()=>{const N=L.map(x=>nvOf(x.t,x.r)).filter(Boolean).sort((a,b)=>a.d.localeCompare(b.d))[0];return N?`<br><span class="chip ${nvCls(N.d)}" style="font-size:11px;padding:1px 7px;margin-top:3px">📅 ${nvShort(N.d)}${N.tm?" "+esc(N.tm):""} · ${nvRel(N.d)}</span>`:""})()}</span><span class="pill-n">${esc(m.n)}</span></button>`;}).join("")||`<p class="muted small">Κανένας ασθενής.</p>`;
 }
 /* ---- Ένας ασθενής, πολλές καρτέλες ---- */
 let PG_PID=null;
@@ -3033,7 +3036,7 @@ function ptPane(p){
   const pos=poseidon(p);
   const f=(id,l,val,type="text",extra="")=>`<label class="f" for="f_${id}">${l}<input id="f_${id}" data-f="${id}" type="${type}" value="${esc(val??"")}" ${extra}></label>`;
   return `${cardBarHTML("ivf",p.id)}${typeof allergyBanner==="function"?allergyBanner("ivf",p.id):""}${p.example?`<div class="callout warn"><p>Αυτό είναι <b>παράδειγμα</b> για επίδειξη.</p></div>`:""}
-  <h2 style="margin-top:0">Φάκελος: ${esc(p.code||"νέα ασθενής")}</h2>
+  <h2 style="margin-top:0">Φάκελος: ${esc(p.code||"νέα ασθενής")}${p.boc?` <a href="#" class="chip bocchip" data-bocgo style="font-size:13px;vertical-align:middle">📱 Χρησιμοποιεί Baby O’Clock</a>`:""}</h2>
   <div class="card"><h3>Στοιχεία ασθενούς</h3><div class="form">
    ${f("code","Κωδικός ασθενούς",p.code)}${f("age","Ηλικία",p.age,"number",'min="16" max="55"')}${f("bmi","ΔΜΣ (kg/m²)",p.bmi,"number",'step="0.1"')}
    ${f("amh","AMH (ng/mL)",p.amh,"number",'step="0.01"')}${f("afc","AFC",p.afc,"number")}${f("prevOoc","Ωάρια προηγ. κύκλου",p.prevOoc,"number")}
@@ -3593,6 +3596,7 @@ async function bocImportCode(){const code=($("#biCode").value||"").trim().toUppe
 async function bocListLinked(){const el=$("#biList");if(!el)return;try{const q=await BOC.db.collection("doctors").doc(BOC.user.uid).collection("patients").get();const L=q.docs.map(d=>({pid:d.id,...d.data()})).filter(x=>!bocFind(x.pid));
     el.innerHTML=L.length?`<p class="small"><b>Ήδη συνδεδεμένες ασθενείς χωρίς φάκελο:</b></p>`+L.map(x=>`<div class="row" style="justify-content:space-between;gap:8px;margin:4px 0"><span>${esc(x.name||"Ασθενής")}</span><button class="btn sm" data-bpid="${esc(x.pid)}" data-bnm="${esc(x.name||"")}">Δημιουργία φακέλου</button></div>`).join(""):"";
     el.querySelectorAll("[data-bpid]").forEach(b=>b.onclick=()=>bocNewFolder(b.dataset.bpid,b.dataset.bnm,$("#biTy").value));}catch(e){}}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-bocgo]");if(!a)return;e.preventDefault();if(typeof GYTAB!=="undefined"&&document.querySelector('[data-gysec="info"]')){const b=document.querySelector('[data-gytab="info"]');if(b)b.click();}const c=document.getElementById("bocCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});});
 function bocMount(){const el=$("#bocCard");if(!el)return;const cur=bocCur();if(!cur)return;const p=cur.r;bocInit();
   const h=`<h3>📱 Baby O’Clock της ασθενούς</h3>`;const err=BOC.err?`<p class="small" style="color:var(--crit,#b42318)">${esc(BOC.err)}</p>`:"";const fl=BOC.flash?`<p class="small" style="color:var(--teal,#127a6a)">${esc(BOC.flash)}</p>`:"";BOC.flash="";
   if(!BOC.app){el.innerHTML=h+`<p class="small muted">Χρειάζεται σύνδεση στο ίντερνετ.</p>`;return;}
@@ -3649,7 +3653,7 @@ function pageGyn(id){
   const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:56px">${esc(v??"")}</textarea></label>`;
   const nEx=(p.exams||[]).length+((p.partner||{}).exams||[]).length+((p.partner||{}).semen||[]).length;const vs=[...(p.visits||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
   return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${planHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
-  <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
+  <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${p.boc?`<a href="#" class="chip bocchip" data-bocgo title="Η ασθενής χρησιμοποιεί την εφαρμογή Baby O’Clock">📱 Χρησιμοποιεί Baby O’Clock</a>`:""}${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
   ${(()=>{const T=[["ex","Εξετάσεις","flask",nEx],["vis","Επισκέψεις","cal",vs.length],["hist","Ιστορικό & έλεγχος","list"],["info","Στοιχεία & εφαρμογή","user"],["ph","Φωτογραφίες","scan"],["al","Ειδοποιήσεις","alert",gyAlerts(p).length]];return `<div class="pg-tabs gy-tabs">${T.map(([k,l,ic,n])=>`<button class="${GYTAB===k?"on":""}" data-gytab="${k}">${pgSvg(ic,18)}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("")}</div>`})()}
