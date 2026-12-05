@@ -496,7 +496,7 @@ details.acc summary{cursor:pointer;padding:11px 0;font-weight:600}
 
 @media print{.gy-tab[hidden]{display:block!important}.gy-tabs{display:none!important}}
 .bocchip{background:#efe8fb!important;color:#5b3fa8!important;border-color:#cdbcf0!important;text-decoration:none;font-weight:600}
-.gy-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:14px 0;position:sticky;top:62px;z-index:6;backdrop-filter:blur(10px)}
+.gy-tabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:4px;padding:4px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);margin:14px 0;position:sticky;top:62px;z-index:6;backdrop-filter:blur(10px)}
 .gy-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:13.5px;font-weight:600;border:0;background:none;padding:10px 6px;border-radius:8px;cursor:pointer;color:var(--muted);text-align:center;line-height:1.15}
 .gy-tabs button.on{background:var(--surface);color:var(--acc);box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .gy-tabs button i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;line-height:18px;border-radius:99px;background:var(--accsoft);color:var(--acc);padding:0 5px}
@@ -3065,7 +3065,7 @@ function cyclePane(p,c){
   ${outcomeCard(c)}
   <h3>Επισκέψεις</h3>
   <div class="tblwrap"><table><thead><tr><th>Ημ/νία</th><th>Ημέρα</th><th>Τύπος</th><th>Δεξιά (mm)</th><th>Αριστερή (mm)</th><th>E2</th><th>LH</th><th>P4</th><th>Ενδομ.</th><th>Φάρμακα</th><th></th></tr></thead><tbody>
-  ${vs.map(v=>`<tr><td class="mono">${esc(v.date)}</td><td class="mono">${dayOf(ctx,v)}</td><td>${esc((VTYPES.find(t=>t[0]===v.type)||[])[1]||"")}</td><td class="mono">${esc(v.R)}</td><td class="mono">${esc(v.L)}</td><td class="mono">${esc(v.e2)}</td><td class="mono">${esc(v.lh)}</td><td class="mono">${esc(v.p4)}</td><td class="mono">${esc(v.endo)}${v.pat?`<div class="small muted">${esc(v.pat)}</div>`:""}</td><td class="small">${esc(v.drugs)}</td><td><button class="btn sm" data-ev="${v.id}">Επεξ.</button></td></tr>`).join("")||`<tr><td colspan="11" class="muted">Καμία επίσκεψη.</td></tr>`}
+  ${vs.map(v=>`<tr><td class="mono">${esc(v.date)}</td><td class="mono">${dayOf(ctx,v)}</td><td>${esc((VTYPES.find(t=>t[0]===v.type)||[])[1]||"")}</td><td class="mono">${esc(v.R)}</td><td class="mono">${esc(v.L)}</td><td class="mono">${esc(v.e2)}</td><td class="mono">${esc(v.lh)}</td><td class="mono">${esc(v.p4)}</td><td class="mono">${esc(v.endo)}${v.pat?`<div class="small muted">${esc(v.pat)}</div>`:""}</td><td class="small">${esc(v.drugs)}</td><td style="white-space:nowrap"><button class="btn sm" data-ev="${v.id}">Επεξ.</button> <button class="btn sm ghost" data-evdel="${v.id}" title="Διαγραφή επίσκεψης" aria-label="Διαγραφή επίσκεψης">✕</button></td></tr>`).join("")||`<tr><td colspan="11" class="muted">Καμία επίσκεψη.</td></tr>`}
   </tbody></table></div>
   <div class="row" style="margin-top:10px"><button class="btn pri" id="addV">+ Νέα επίσκεψη</button>${(p.cycles.length>1)?`<button class="btn danger" id="delCyc">Διαγραφή κύκλου</button>`:""}</div>`;
 }
@@ -3546,9 +3546,10 @@ function bocSummary(S){if(!S)return `<p class="small muted">Φόρτωση…</p
   const bd=S.body||{},bk=Object.keys(bd).sort().reverse()[0],b=bk?bd[bk]:null;
   const ps=S.period&&S.period.starts&&S.period.starts.length?S.period.starts[S.period.starts.length-1]:"";
   const lastLog=Object.keys(logs).sort().reverse()[0];
+  const nxp=ps&&S.period.avgLen?(()=>{const d=new Date(ps+"T12:00:00");d.setDate(d.getDate()+Math.round(+S.period.avgLen));return d.toISOString().slice(0,10)})():"";
   return `<p class="small muted" style="margin:0 0 6px">Ενημέρωση: ${new Date(S.updatedMs).toLocaleString("el-GR")}${S.phone?` · <a href="tel:${esc(S.phone)}">${esc(S.phone)}</a>`:""}</p>
   ${flags.length?`<div class="callout warn" style="margin:6px 0"><p class="small"><b>⚠️ Σημεία κινδύνου:</b> ${flags.map(([d,l])=>bocFmt(d)+": "+l.flags.map(f=>P[f]||f).join(", ")).join(" · ")}</p></div>`:""}
-  <p class="small" style="margin:4px 0">${[ps?"Τελευταία περίοδος <b>"+bocFmt(ps)+"</b>":"",lastLog?`Τελευταία καταγραφή ${bocFmt(lastLog)}${logs[lastLog].weight?" · "+esc(logs[lastLog].weight)+" kg":""}`:"",(S.meds||[]).length?(S.meds.length+" φάρμακα στο πρόγραμμά της"):"",b?`Ανάκαμψη ${b.rec??"-"}% · HRV ${b.hrv??"-"} · RHR ${b.rhr??"-"} · ύπνος ${b.sleepH??"-"} ώρ. (${bocFmt(bk)})`:""].filter(Boolean).join(" · ")||"Δεν υπάρχουν πρόσφατες καταγραφές."}</p>
+  <p class="small" style="margin:4px 0">${[ps?"Τελευταία περίοδος <b>"+bocFmt(ps)+"</b>":"",nxp?"Επόμενη περίοδος (εκτίμηση) <b>"+bocFmt(nxp)+"</b>":"",lastLog?`Τελευταία καταγραφή ${bocFmt(lastLog)}${logs[lastLog].weight?" · "+esc(logs[lastLog].weight)+" kg":""}`:"",(S.meds||[]).length?(S.meds.length+" φάρμακα στο πρόγραμμά της"):"",b?`Ανάκαμψη ${b.rec??"-"}% · HRV ${b.hrv??"-"} · RHR ${b.rhr??"-"} · ύπνος ${b.sleepH??"-"} ώρ. (${bocFmt(bk)})`:""].filter(Boolean).join(" · ")||"Δεν υπάρχουν πρόσφατες καταγραφές."}</p>
   ${S.preg?`<p class="small" style="margin:4px 0">🤰 Εγκυμοσύνη · ΤΠ ${bocFmt(S.preg.lmp)} · συσπάσεις 24ώρου: <b>${(S.preg.contr||[]).length}</b></p>`:""}`;}
 const BOC_SYM=[['bloat','Φούσκωμα'],['mildpain','Ήπιος πόνος / τσιμπήματα'],['breast','Ευαισθησία στήθους'],['headache','Πονοκέφαλος'],['fatigue','Κούραση'],['mood','Ευερεθιστότητα / κλάμα'],['spotting','Κηλίδες αίματος'],['injsite','Κοκκινίλα στο σημείο ένεσης'],['nausea','Ήπια ναυτία'],['insomnia','Αϋπνία']];
 
@@ -3596,12 +3597,12 @@ async function bocImportCode(){const code=($("#biCode").value||"").trim().toUppe
 async function bocListLinked(){const el=$("#biList");if(!el)return;try{const q=await BOC.db.collection("doctors").doc(BOC.user.uid).collection("patients").get();const L=q.docs.map(d=>({pid:d.id,...d.data()})).filter(x=>!bocFind(x.pid));
     el.innerHTML=L.length?`<p class="small"><b>Ήδη συνδεδεμένες ασθενείς χωρίς φάκελο:</b></p>`+L.map(x=>`<div class="row" style="justify-content:space-between;gap:8px;margin:4px 0"><span>${esc(x.name||"Ασθενής")}</span><button class="btn sm" data-bpid="${esc(x.pid)}" data-bnm="${esc(x.name||"")}">Δημιουργία φακέλου</button></div>`).join(""):"";
     el.querySelectorAll("[data-bpid]").forEach(b=>b.onclick=()=>bocNewFolder(b.dataset.bpid,b.dataset.bnm,$("#biTy").value));}catch(e){}}
-document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-bocgo]");if(!a)return;e.preventDefault();if(typeof GYTAB!=="undefined"&&document.querySelector('[data-gysec="info"]')){const b=document.querySelector('[data-gytab="info"]');if(b)b.click();}const c=document.getElementById("bocCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});});
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-bocgo]");if(!a)return;e.preventDefault();{const b=document.querySelector('[data-gytab="boc"]');if(b)b.click();}const c=document.getElementById("bocCard");if(c)c.scrollIntoView({behavior:"smooth",block:"start"});});
 function bocMount(){const el=$("#bocCard");if(!el)return;const cur=bocCur();if(!cur)return;const p=cur.r;bocInit();
   const h=`<h3>📱 Baby O’Clock της ασθενούς</h3>`;const err=BOC.err?`<p class="small" style="color:var(--crit,#b42318)">${esc(BOC.err)}</p>`:"";const fl=BOC.flash?`<p class="small" style="color:var(--teal,#127a6a)">${esc(BOC.flash)}</p>`:"";BOC.flash="";
   if(!BOC.app){el.innerHTML=h+`<p class="small muted">Χρειάζεται σύνδεση στο ίντερνετ.</p>`;return;}
   if(!BOC.ready){el.innerHTML=h+`<p class="small muted">Φόρτωση…</p>`;return;}
-  if(!BOC.user){el.innerHTML=h+(p.bocSnap?`<p class="small muted">Αποθηκευμένη καρτέλα από το Baby O’Clock (${new Date(p.bocSnap.updatedMs).toLocaleString("el-GR")}). Συνδέσου για ενημέρωση.</p>`+bocFull(p.bocSnap):"")+`<p class="small">Σύνδεσε τον φάκελο με την εφαρμογή της ασθενούς: της στέλνεις οδηγίες, αγωγή, ραντεβού και υπερήχους, και βλέπεις τα συμπτώματα και τις καταγραφές της. Συνδέσου μία φορά στο Baby O’Clock ως γιατρός.</p>
+  if(!BOC.user){el.innerHTML=h+(p.bocSnap?`<p class="small muted">Αποθηκευμένη καρτέλα από το Baby O’Clock (${new Date(p.bocSnap.updatedMs).toLocaleString("el-GR")}). Συνδέσου για ενημέρωση.</p>`+bocFull(p.bocSnap):"")+`${p.boc?`<div class="callout" style="margin:6px 0;background:#efe8fb;border-color:#cdbcf0"><p class="small"><b>Η ασθενής χρησιμοποιεί το Baby O’Clock.</b> Για να δεις εδώ ό,τι καταγράφει (περιόδους και επόμενη περίοδο, φάρμακα, συμπτώματα, σημεία κινδύνου, υπέρηχους, ανάκαμψη, πίεση/σάκχαρο), συνδέσου <b>μία φορά</b> ως γιατρός με το κουμπί από κάτω.</p></div>`:`<p class="small">Σύνδεσε τον φάκελο με την εφαρμογή της ασθενούς: της στέλνεις οδηγίες, αγωγή, ραντεβού και υπερήχους, και βλέπεις τα συμπτώματα και τις καταγραφές της. Συνδέσου μία φορά στο Baby O’Clock ως γιατρός.</p>`}
    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri sm" onclick="bocGoogle()">Σύνδεση με Google</button></div>
    <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="bocEm" type="email" placeholder="email" autocomplete="email"><input id="bocPw" type="password" placeholder="κωδικός" autocomplete="current-password"><button class="btn sm" onclick="bocEmail(false)">Σύνδεση</button><button class="btn sm" onclick="bocEmail(true)">Νέος λογαριασμός</button></div>${err}`;return;}
   if(!p.boc){el.innerHTML=h+`<p class="small">Ζήτησε από την ασθενή τον κωδικό σύνδεσης: στο Baby O’Clock, <b>Άλλα → Ο γιατρός μου → Δημιουργία κωδικού</b>.</p>
@@ -3656,12 +3657,12 @@ function pageGyn(id){
   <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${p.boc?`<a href="#" class="chip bocchip" data-bocgo title="Η ασθενής χρησιμοποιεί την εφαρμογή Baby O’Clock">📱 Χρησιμοποιεί Baby O’Clock</a>`:""}${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
-  ${(()=>{const T=[["ex","Εξετάσεις","flask",nEx],["vis","Επισκέψεις","cal",vs.length],["hist","Ιστορικό & έλεγχος","list"],["info","Στοιχεία & εφαρμογή","user"],["ph","Φωτογραφίες","scan"],["al","Ειδοποιήσεις","alert",gyAlerts(p).length]];return `<div class="pg-tabs gy-tabs">${T.map(([k,l,ic,n])=>`<button class="${GYTAB===k?"on":""}" data-gytab="${k}">${pgSvg(ic,18)}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("")}</div>`})()}
+  ${(()=>{const T=[["ex","Εξετάσεις","flask",nEx],["vis","Επισκέψεις","cal",vs.length],["hist","Ιστορικό & έλεγχος","list"],["info","Στοιχεία","user"],["boc","Baby O’Clock","share",p.boc?"✓":0],["ph","Φωτογραφίες","scan"],["al","Ειδοποιήσεις","alert",gyAlerts(p).length]];return `<div class="pg-tabs gy-tabs">${T.map(([k,l,ic,n])=>`<button class="${GYTAB===k?"on":""}" data-gytab="${k}">${pgSvg(ic,18)}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("")}</div>`})()}
   <section class="gy-tab" data-gysec="ex" ${GYTAB==="ex"?"":"hidden"}>${examsHTML("gyn",p.id)}${partnerHTML("gyn",p.id)}</section>
   <section class="gy-tab" data-gysec="vis" ${GYTAB==="vis"?"":"hidden"}>
   <h3>Επισκέψεις</h3>
   <div class="tblwrap"><table><thead><tr><th>Ημ/νία</th><th>Αιτία</th><th>Ευρήματα</th><th>Διάγνωση</th><th>Αγωγή / σχέδιο</th><th>Επανεξέταση</th><th></th></tr></thead><tbody>
-  ${vs.map(v=>`<tr><td class="mono">${gyFmtD(v.d)}</td><td>${esc(v.reason||"")}</td><td class="small">${esc(v.exam||"")}${v.us?`<div class="muted">ΥΗΓ: ${esc(v.us)}</div>`:""}</td><td>${esc(v.dx||"")}</td><td class="small">${esc(v.plan||"")}</td><td class="mono">${gyFmtD(v.next)}</td><td><button class="btn sm" data-gyv="${v.id}">Επεξ.</button></td></tr><tr class="vphrow"><td colspan="7">${vphHTML("gyn",p.id,v.id)}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">Καμία επίσκεψη.</td></tr>`}
+  ${vs.map(v=>`<tr><td class="mono">${gyFmtD(v.d)}</td><td>${esc(v.reason||"")}</td><td class="small">${esc(v.exam||"")}${v.us?`<div class="muted">ΥΗΓ: ${esc(v.us)}</div>`:""}</td><td>${esc(v.dx||"")}</td><td class="small">${esc(v.plan||"")}</td><td class="mono">${gyFmtD(v.next)}</td><td style="white-space:nowrap"><button class="btn sm" data-gyv="${v.id}">Επεξ.</button> <button class="btn sm ghost" data-gyvdel="${v.id}" title="Διαγραφή επίσκεψης" aria-label="Διαγραφή επίσκεψης">✕</button></td></tr><tr class="vphrow"><td colspan="7">${vphHTML("gyn",p.id,v.id)}</td></tr>`).join("")||`<tr><td colspan="7" class="muted">Καμία επίσκεψη.</td></tr>`}
   </tbody></table></div>
   </section>
   <section class="gy-tab" data-gysec="hist" ${GYTAB==="hist"?"":"hidden"}>
@@ -3672,8 +3673,8 @@ function pageGyn(id){
   <div class="card"><h3>Στοιχεία</h3><div class="form">
    ${F("info.name","Ονοματεπώνυμο ή κωδικός",i.name)}${F("info.dob","Ημερομηνία γέννησης",i.dob,"date")}${F("info.amka","ΑΜΚΑ",i.amka)}${F("info.phone","Τηλέφωνο",i.phone,"tel")}
    ${T("info.notes","Σημειώσεις",i.notes)}</div></div>
-  ${bocCard("gyn",p.id)}
   </section>
+  <section class="gy-tab" data-gysec="boc" ${GYTAB==="boc"?"":"hidden"}>${bocCard("gyn",p.id)}</section>
   <section class="gy-tab" data-gysec="ph" ${GYTAB==="ph"?"":"hidden"}>${photosHTML("gyn",p.id)}</section>
   <section class="gy-tab" data-gysec="al" ${GYTAB==="al"?"":"hidden"}>
   <h3>Ειδοποιήσεις</h3>
@@ -3784,6 +3785,14 @@ function gyVisitForm(p,v){
   $("#gvSave").onclick=()=>{["d","reason","exam","us","dx","next","plan"].forEach(k=>v[k]=$("#gv_"+k).value.trim());if(n)p.visits.push(v);save();closeDlg();gyRender();};
   const dl=$("#gvDel");if(dl)dl.onclick=()=>{p.visits=p.visits.filter(x=>x.id!==v.id);save();closeDlg();gyRender();};
 }
+/* Διαγραφή επίσκεψης με ✕ (γυναικολογικό & εξωσωματική) */
+document.addEventListener("click",e=>{
+  const g=e.target.closest&&e.target.closest("[data-gyvdel]");
+  if(g){const id=g.dataset.gyvdel;const p=(DB.gyn||[]).find(x=>(x.visits||[]).some(v=>v.id===id));if(!p)return;const v=p.visits.find(x=>x.id===id);
+    if(!confirm("Διαγραφή της επίσκεψης "+gyFmtD(v.d)+(v.reason?" ("+v.reason+")":"")+";"))return;p.visits=p.visits.filter(x=>x.id!==id);save();gyRender();return}
+  const f=e.target.closest&&e.target.closest("[data-evdel]");
+  if(f){const id=f.dataset.evdel;for(const p of DB.patients)for(const c of (p.cycles||[])){const v=(c.visits||[]).find(x=>x.id===id);if(v){if(!confirm("Διαγραφή της επίσκεψης "+(v.date||"").split("-").reverse().join("/")+";"))return;c.visits=c.visits.filter(x=>x.id!==id);save();refreshTracker();return}}}
+});
 function gyRender(){const id=(location.hash||"").slice(4),y=window.scrollY;$("#view").innerHTML=pageGyn(id);gyBind(id);window.scrollTo(0,y);}
 function gyBind(id){
   const p=gyById(id);if(!p)return;
