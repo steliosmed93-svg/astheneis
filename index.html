@@ -3728,7 +3728,7 @@ function gyAlerts(p){
   if((p.hist||{}).allergy) A.push(["warn","Αλλεργίες: "+p.hist.allergy,""]);
   return A;
 }
-let GYTAB="ex";
+let GYTAB="info";
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-gytab]");if(!b)return;GYTAB=b.dataset.gytab;document.querySelectorAll("[data-gytab]").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll("[data-gysec]").forEach(x=>x.hidden=x.dataset.gysec!==GYTAB);});
 function pageGyn(id){
   if(MODE==="cloud-wait") return `<h1>Γυναικολογική καρτέλα</h1><p class="muted">Σύνδεση…</p>`;
@@ -3743,7 +3743,7 @@ function pageGyn(id){
   <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${p.boc?`<a href="#" class="chip bocchip" data-bocgo title="Η ασθενής χρησιμοποιεί την εφαρμογή Baby O’Clock">📱 Χρησιμοποιεί Baby O’Clock</a>`:""}${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
-  ${(()=>{const T=[["ex","Εξετάσεις","flask",nEx],["vis","Επισκέψεις","cal",vs.length],["hist","Ιστορικό & έλεγχος","list"],["info","Στοιχεία","user"],["boc","Baby O’Clock","share",p.boc?"✓":0],["ph","Φωτογραφίες","scan"],["al","Ειδοποιήσεις","alert",gyAlerts(p).length]];return `<div class="pg-tabs gy-tabs">${T.map(([k,l,ic,n])=>`<button class="${GYTAB===k?"on":""}" data-gytab="${k}">${pgSvg(ic,18)}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("")}</div>`})()}
+  ${(()=>{const T=[["info","Στοιχεία","user"],["vis","Επισκέψεις","cal",vs.length],["hist","Ιστορικό & έλεγχος","list"],["ex","Εξετάσεις","flask",nEx],["boc","Baby O’Clock","share",p.boc?"✓":0],["ph","Φωτογραφίες","scan"],["al","Ειδοποιήσεις","alert",gyAlerts(p).length]];return `<div class="pg-tabs gy-tabs">${T.map(([k,l,ic,n])=>`<button class="${GYTAB===k?"on":""}" data-gytab="${k}">${pgSvg(ic,18)}<span>${l}</span>${n?`<i>${n}</i>`:""}</button>`).join("")}</div>`})()}
   <section class="gy-tab" data-gysec="ex" ${GYTAB==="ex"?"":"hidden"}>${examsHTML("gyn",p.id)}${partnerHTML("gyn",p.id)}</section>
   <section class="gy-tab" data-gysec="vis" ${GYTAB==="vis"?"":"hidden"}>
   <h3>Επισκέψεις</h3>
