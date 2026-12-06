@@ -3559,18 +3559,27 @@ function bocFull(S){if(!S||S.denied||!S.updatedMs)return "";const c=S.cycle||{},
   const cyc=[["Πρωτόκολλο",BOC_PN[c.protocol]||c.protocol],["Έναρξη",bocFmt(c.start)],["Trigger",c.trigger?String(c.trigger).replace("T"," "):""],["Ωοληψία",bocFmt(c.opu)],["Εμβρυομεταφορά",bocFmt(c.transfer)],["β-hCG",bocFmt(c.beta)]].filter(r=>r[1]);
   const meds=(S.meds||[]).map(m=>`<tr><td><b>${esc(m.name)}</b> ${esc(m.dose||"")}</td><td>${esc(m.times||"")}</td><td>${bocFmt(m.start)}${m.end?" έως "+bocFmt(m.end):""}</td></tr>`).join("");
   const scans=(S.scans||[]).slice(-8).reverse().map(s=>`<tr><td>${bocFmt(s.date)}</td><td>Δ: ${esc(s.right||"-")}</td><td>Α: ${esc(s.left||"-")}</td><td>Ενδ. ${esc(s.endo||"-")}</td><td>${s.e2?"E2 "+esc(s.e2):""}</td></tr>`).join("");
-  const sy=Object.entries(logs).sort().reverse().slice(0,10).map(([d,l])=>`<tr><td>${bocFmt(d)}</td><td>${(l.symptoms||[]).map(k=>esc((BOC_SYM.find(x=>x[0]===k)||[k,k])[1])).join(", ")||"-"}${(l.flags||[]).length?' · <b style="color:var(--crit)">'+l.flags.length+" σημεία κινδύνου</b>":""}${l.weight?" · "+esc(l.weight)+" kg":""}${l.notes?" · «"+esc(l.notes)+"»":""}</td></tr>`).join("");
+  const sy=Object.entries(logs).sort().reverse().slice(0,20).map(([d,l])=>`<tr><td>${bocFmt(d)}</td><td>${l.mood?["😣","😟","😐","🙂","😊"][l.mood-1]+" ":""}${(l.symptoms||[]).map(k=>esc((BOC_SYM.find(x=>x[0]===k)||[k,k])[1])).join(", ")||"-"}${(l.flags||[]).length?' · <b style="color:var(--crit)">'+l.flags.length+" σημεία κινδύνου</b>":""}${l.weight?" · "+esc(l.weight)+" kg":""}${l.notes?" · «"+esc(l.notes)+"»":""}</td></tr>`).join("");
   const pd=S.period&&S.period.starts&&S.period.starts.length?`<p class="small" style="margin:0">Περίοδοι: ${S.period.starts.slice(-6).map(bocFmt).join(", ")}${S.period.avgLen?" · μέσος κύκλος "+S.period.avgLen+" ημ.":""}${S.period.avgBleed?" · διάρκεια "+S.period.avgBleed+" ημ.":""}</p>`:"";
   const r=S.lab&&S.lab.recs&&S.lab.recs.length?S.lab.recs[S.lab.recs.length-1]:null;
   const lab=r?`<p class="small" style="margin:0">Ωοληψία ${bocFmt(r.opu)}: ${[["eggs","Ωάρια"],["mii","MII"],["fert","2PN"],["d3","Ημ. 3"],["blast","Βλαστοκύστες"],["euploid","Ευπλοειδή"]].filter(([k])=>r[k]!==""&&r[k]!=null).map(([k,l])=>l+" <b>"+esc(r[k])+"</b>").join(" · ")}</p>`:"";
   const bd=S.body||{},bk=Object.keys(bd).sort().reverse().slice(0,7);
   const body=bk.map(d=>{const x=bd[d];return `<tr><td>${bocFmt(d)}</td><td>${x.rec??"-"}%</td><td>${x.hrv??"-"}</td><td>${x.rhr??"-"}</td><td>${x.temp??"-"}</td><td>${x.sleepH??"-"}</td></tr>`}).join("");
+  const MO=["😣","😟","😐","🙂","😊"],dt=ms=>{const d=new Date(ms);return d.toLocaleDateString("el-GR",{day:"2-digit",month:"2-digit"})+" "+d.toTimeString().slice(0,5)};
+  const qs=(S.questions||[]).slice().reverse(),qo=qs.filter(q=>!q.done),qd=qs.filter(q=>q.done).slice(0,8);
+  const ques=qs.length?`<ul class="small" style="margin:0;padding-left:18px">${qo.map(q=>`<li><b>${esc(q.text)}</b>${q.answer?"<br><span class=muted>"+esc(q.answer)+"</span>":""}</li>`).join("")}${qd.map(q=>`<li class="muted"><s>${esc(q.text)}</s>${q.answer?" · "+esc(q.answer):""}</li>`).join("")}</ul>`:"";
+  const ad=(S.adh||[]),adT=ad.reduce((a,x)=>a+(x.d<new Date().toISOString().slice(0,10)?x.tot:0),0),adK=ad.reduce((a,x)=>a+(x.d<new Date().toISOString().slice(0,10)?x.tk:0),0);
+  const adh=ad.length?`<p class="small" style="margin:0">Δόσεις που σημείωσε ως ληφθείσες (14 ημέρες): <b>${adK}/${adT}</b>${adT?" ("+Math.round(adK/adT*100)+"%)":""}</p>${ad.filter(x=>(x.miss||[]).length).slice(0,8).map(x=>`<p class="small" style="margin:2px 0;color:var(--crit,#b42318)">${bocFmt(x.d)}: δεν σημείωσε ${x.miss.map(esc).join(", ")}</p>`).join("")}`:"";
+  const inj=(S.inj||[]).length?`<p class="small" style="margin:0">${S.inj.slice().reverse().map(i=>`${dt(i.t)} · ${esc(i.z||"")}${i.med?" ("+esc(i.med)+")":""}`).join("<br>")}</p>`:"";
+  const ex=(S.ex||[]).length?`<p class="small" style="margin:0">${S.ex.slice(-10).reverse().map(x=>`${bocFmt(x.d)}: ${esc(x.t)} ${esc(x.m)}′`).join(" · ")}</p>`:"";
+  const pc=(S.pcontr||[]).filter(c=>c.e);const con=pc.length?`<p class="small" style="margin:0">${pc.slice(-15).reverse().map(c=>`${dt(c.s)} · διάρκεια ${Math.round((c.e-c.s)/1000)}″`).join("<br>")}</p>`:"";
   const pv=S.preg&&(S.preg.vitals||[]).length?S.preg.vitals.slice(-6).reverse().map(v=>`<tr><td>${bocFmt(v.date)}</td><td>${v.sys?esc(v.sys)+"/"+esc(v.dia):""}</td><td>${esc(v.glu||"")}</td><td>${esc(v.w||"")}</td></tr>`).join(""):"";
   return `<details open style="margin-top:10px"><summary><b>Καρτέλα ασθενούς από το Baby O’Clock</b></summary>
    ${sec("Κύκλος θεραπείας (όπως τον έχει η ασθενής)",cyc.length?T(cyc.map(r=>`<tr><th style="text-align:left">${r[0]}</th><td>${esc(r[1])}</td></tr>`).join("")):"")}
-   ${sec("Φάρμακα",meds?T(meds):"")}${sec("Υπέρηχοι που έχει καταγράψει",scans?T(scans):"")}${sec("Συμπτώματα (τελευταίες 10 καταγραφές)",sy?T(sy):"")}
+   ${sec("Φάρμακα",meds?T(meds):"")}${sec("Υπέρηχοι που έχει καταγράψει",scans?T(scans):"")}${sec("Ημερολόγιο: διάθεση, συμπτώματα, βάρος, σημειώσεις (τελευταίες 20)",sy?T(sy):"")}
    ${sec("Έμμηνος κύκλος",pd)}${sec("Έμβρυα",lab)}${sec("Σώμα και ανάκαμψη (7 ημέρες)",body?T(`<tr><th>Ημ.</th><th>Ανάκ.</th><th>HRV</th><th>RHR</th><th>Θερμ.</th><th>Ύπνος</th></tr>`+body):"")}
-   ${sec("Εγκυμοσύνη: πίεση, σάκχαρο, βάρος",pv?T(pv):"")}
+   ${sec("Εγκυμοσύνη: πίεση, σάκχαρο, βάρος",pv?T(pv):"")}${sec("Συσπάσεις (7 ημέρες)",con)}${sec("Άσκηση εγκυμοσύνης",ex)}
+   ${sec("❓ Ερωτήσεις της ασθενούς για το ραντεβού",ques)}${sec("💊 Λήψη φαρμάκων",adh)}${sec("💉 Ενέσεις (σημεία)",inj)}
    ${(S.files||[]).length?`<p class="small muted">Η ασθενής έχει ${S.files.length} αρχεία εξετάσεων στην εφαρμογή.</p>`:""}</details>`;}
 
 
