@@ -1895,10 +1895,46 @@ function exRec(w){const [t,id,sub]=w.dataset.exw.split(":");let r=recFind(t,id);
 
 /* ---- Πλάνο ασθενούς: τι θα κάνουμε (ελεύθερο κείμενο + βήματα με ημερομηνία) ---- */
 const plnToday=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+/* ---- Εκκρεμότητες: ημερολόγιο, ασθενής, συγκεντρωτικά ---- */
+function tdAddM(d,m){const x=new Date(d+"T12:00:00");const day=x.getDate();x.setMonth(x.getMonth()+m);if(x.getDate()<day)x.setDate(0);return x.toISOString().slice(0,10);}
+function tdRel(d){const n=Math.round((new Date(d+"T12:00:00")-new Date(plnToday()+"T12:00:00"))/864e5);if(n===0)return "σήμερα";if(n<0)return "εκπρόθεσμο "+(-n)+" ημ.";if(n<60)return "σε "+n+" ημ.";return "σε "+Math.round(n/30.4)+" μήνες";}
+function tdSuggest(x){const raw=[x.did||"",x.rx||""].join("\n");const N=exNorm(raw);
+  const m=N.match(/(?:σε|μετα απο|μετα|ανα|επανεκτιμηση σε|επαναληψη σε)\s*(\d{1,2}|ενα|εναν|μια|δυο|τρεις|εξι)\s*(μην|μηνα|εβδ|ημερ|χρον|ετ)/);if(!m)return null;
+  const W={ενα:1,εναν:1,μια:1,δυο:2,τρεις:3,εξι:6};const n=+m[1]||W[m[1]]||0;if(!n)return null;const u=m[2];const base=x.d||plnToday();
+  const d=u.startsWith("μην")?tdAddM(base,n):u.startsWith("εβδ")?isoAdd(base,7*n):u.startsWith("ημερ")?isoAdd(base,n):tdAddM(base,12*n);
+  const lines=raw.split(/\n|\.\s/).map(z=>z.trim()).filter(Boolean);const ln=lines.find(z=>exNorm(z).includes(m[0].split(" ")[0])&&exNorm(z).match(/\d|ενα|μια|δυο|εξι/))||lines[0]||"";
+  let t=ln.replace(/\s+/g," ").trim();if(t.length>90)t=t.slice(0,88)+"…";return {d,t};}
+function tdVEVENT(t,id,x){const r=recFind(t,id);const e2=s=>String(s||"").replace(/\\/g,"\\\\").replace(/;/g,"\;").replace(/,/g,"\\,").replace(/\n/g,"\\n");const now=new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+/,"");
+  return ["BEGIN:VEVENT",`UID:step-${t}-${id}-${x.id}@ivf-protocols`,`DTSTAMP:${now}`,`DTSTART;VALUE=DATE:${x.d.replace(/-/g,"")}`,`DTEND;VALUE=DATE:${isoAdd(x.d,1).replace(/-/g,"")}`,`SUMMARY:${e2("📌 "+(recName(t,r)||"Ασθενής")+" · "+x.t)}`,`DESCRIPTION:${e2("Εκκρεμότητα από τους Φακέλους Ασθενών ("+NV_TYPE[t]+").")}`,"BEGIN:VALARM","TRIGGER:-P7D","ACTION:DISPLAY","DESCRIPTION:Σε μία εβδομάδα","END:VALARM","BEGIN:VALARM","TRIGGER:PT9H","ACTION:DISPLAY","DESCRIPTION:Σήμερα","END:VALARM","END:VEVENT"].join("\r\n");}
+async function tdCal(t,id,x,quiet){if(!x||!x.d)return;x.id=x.id||"s"+Date.now();const r=recFind(t,id);
+  if(gcOn()||!quiet){try{await gcToken(gcOn()?"":"consent");gcSetOn(true);const body={summary:"📌 "+(recName(t,r)||"Ασθενής")+" · "+x.t,description:"Εκκρεμότητα από τους Φακέλους Ασθενών ("+NV_TYPE[t]+").",start:{date:x.d},end:{date:isoAdd(x.d,1)},reminders:{useDefault:false,overrides:[{method:"popup",minutes:7*24*60},{method:"popup",minutes:0}]},extendedProperties:{private:{ivfstep:t+":"+id+":"+x.id}}};
+    let ev=null;if(x.gid)ev=await gcFetch(GC_API+"/"+encodeURIComponent(x.gid),{method:"PATCH",body:JSON.stringify(body)});if(!ev)ev=await gcFetch(GC_API,{method:"POST",body:JSON.stringify(body)});x.gid=ev.id;save();return;}
+   catch(e){console.warn(e);if(quiet)return;}}
+  if(quiet)return;nvDownloadICS([tdVEVENT(t,id,x)],`ekkremotita-${(recName(t,r)||"asthenis").replace(/\s+/g,"_")}-${x.d}.ics`);x.ics=1;save();}
+async function tdSend(t,id,x,upd){const r=recFind(t,id);if(!r||!r.boc||!x)return;bocInit();if(!BOC.user){if(!upd)alert("Για αποστολή στην ασθενή, σύνδεσε πρώτα το Baby O’Clock από την καρτέλα «Baby O’Clock» του φακέλου.");return;}
+  x.id=x.id||"s"+Date.now();try{await BOC.db.collection("care").doc(r.boc.pid).collection("inbox").doc("todo-"+x.id).set({type:"todo",tid:x.id,title:x.t,date:x.d||"",done:!!x.done,from:BOC.user.uid,fromName:BOC.user.displayName||"Ο γιατρός σας",created:Date.now(),read:false});x.sent=1;save();}catch(e){console.warn(e);if(!upd)alert("Δεν στάλθηκε στην ασθενή ("+(e.code||e.message||"")+").");}}
+async function tdAuto(t,id,x){if(!x.d)return;const r=recFind(t,id);if(gcOn())await tdCal(t,id,x,true);if(r&&r.boc&&BOC.user)await tdSend(t,id,x,true);}
+async function tdUnlink(t,id,x){const r=recFind(t,id);if(x.gid&&gcValid()){try{await gcFetch(GC_API+"/"+encodeURIComponent(x.gid),{method:"DELETE"});}catch(e){}}
+  if(x.sent&&r&&r.boc&&BOC.user){try{await BOC.db.collection("care").doc(r.boc.pid).collection("inbox").doc("todo-"+x.id).delete();}catch(e){try{await BOC.db.collection("care").doc(r.boc.pid).collection("inbox").doc("todo-"+x.id).set({type:"todo",tid:x.id,title:x.t,date:x.d||"",done:true,removed:true,from:BOC.user.uid,created:Date.now(),read:false});}catch(_){}}}}
+function tdSugs(t,r){const P=(r.plan)||{},have=new Set(((P.steps)||[]).map(z=>z.src).filter(Boolean)),out=[];
+  (P.log||[]).forEach(x=>{if(have.has(x.id))return;const g=tdSuggest(x);if(g)out.push({src:x.id,...g});});
+  if(t==="gyn")(r.visits||[]).forEach((v,i)=>{const k="v"+(v.id||v.d+"-"+i);if(have.has(k))return;const g=tdSuggest({d:v.d,did:[v.next,v.plan,v.dx].filter(Boolean).join("\n")});if(g)out.push({src:k,...g});});
+  return out.filter(g=>g.d>=isoAdd(plnToday(),-60));}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-tdsug]");if(!b)return;const [t,id,src]=b.dataset.tdsug.split("|");const r=recFind(t,id);if(!r)return;const g=tdSugs(t,r).find(z=>z.src===src);if(!g)return;
+  const P=planGet(t,id);const st={id:"s"+Date.now(),t:g.t,d:g.d,done:false,src};P.steps.push(st);save();const y=scrollY;(t==="ivf"?openRec(t,id):route());scrollTo(0,y);tdAuto(t,id,st).finally(()=>{if(t!=="ivf")route();scrollTo(0,y)});});
+function tdOpen(t,r){return ((r.plan&&r.plan.steps)||[]).map((x,i)=>({x,i})).filter(o=>!o.x.done);}
+function tdBanner(t,id){const r=recFind(t,id);if(!r)return "";const L=tdOpen(t,r).sort((a,b)=>(a.x.d||"9999").localeCompare(b.x.d||"9999"));const SG=tdSugs(t,r);if(!L.length&&!SG.length)return "";const T=plnToday();
+  return `${SG.length?`<div class="callout" style="margin:6px 0;background:#fffbea;border-color:#f0d98a"><p class="small" style="margin:0 0 4px">💡 Βρήκα στις σημειώσεις σου κάτι που πρέπει να γίνει αργότερα:</p>${SG.map(g=>`<button class="btn sm" data-tdsug="${t}|${id}|${esc(g.src)}" style="margin:2px 4px 2px 0">📌 ${esc(g.t)} · ${g.d.split("-").reverse().join("/")}</button>`).join("")}</div>`:""}${L.length?`<div class="callout" style="margin:6px 0 10px;border-left:4px solid #c95a7a;background:#fff6f8"><p class="small" style="margin:0"><b>📌 Εκκρεμότητες:</b> ${L.map(({x})=>`<span style="white-space:nowrap;${x.d&&x.d<T?"color:#b42318;font-weight:600":""}">${esc(x.t)}${x.d?" · "+x.d.split("-").reverse().join("/")+" ("+tdRel(x.d)+")":""}</span>`).join(" &nbsp;•&nbsp; ")}</p></div>`:""}`;}
+function todoAllHTML(){const T=plnToday(),L=[];allPatients().forEach(p=>{tdOpen(p.t,p.r).forEach(({x})=>L.push({p,x}));});
+  const A=[];if(typeof gyAlerts==="function")(DB.gyn||[]).filter(r=>!r.closed).forEach(r=>{try{gyAlerts(r).filter(a=>a[0]==="crit").forEach(a=>A.push({r,a}));}catch(e){}});
+  L.sort((a,b)=>(a.x.d||"9999").localeCompare(b.x.d||"9999"));const late=L.filter(o=>o.x.d&&o.x.d<T).length;
+  return `<details class="card nvup" ${L.length||A.length?"open":""}><summary><h3 style="display:inline">📌 Εκκρεμότητες</h3> <span class="chip">${L.length}</span>${late?` <span class="chip crit">${late} εκπρόθεσμες</span>`:""}${A.length?` <span class="chip warn">${A.length} έλεγχοι προς ενημέρωση</span>`:""}</summary>
+   ${L.length?`<div class="nvlist">${L.map(({p,x})=>`<button class="nvrow ${x.d?nvCls(x.d):""}" data-nvopen="${p.t}:${p.id}"><span class="nvd"><b>${x.d?exFmt(x.d):"χωρίς ημ."}</b><small>${x.d?tdRel(x.d):""}</small></span><span class="nvn"><b>${esc(p.name)}</b> <span class="chip ${PT_CHIP[p.t][0]}" style="font-size:11px;padding:1px 7px">${PT_CHIP[p.t][1]}</span><small>${esc(x.t)}${x.sent?" · 📱 το βλέπει":""}</small></span></button>`).join("")}</div>`:`<p class="muted small">Καμία εκκρεμότητα. Πρόσθεσε μέσα στον φάκελο, στο «Πλάνο» → «📌 Εκκρεμότητες».</p>`}
+   ${A.length?`<p class="small" style="margin:10px 0 4px;font-weight:600">Εκπρόθεσμοι προληπτικοί έλεγχοι (γυναικολογικό)</p><div class="nvlist">${A.map(({r,a})=>`<button class="nvrow crit" data-nvopen="gyn:${r.id}"><span class="nvn"><b>${esc((r.info&&r.info.name)||"χωρίς όνομα")}</b><small>${esc(a[1])}</small></span></button>`).join("")}</div>`:""}</details>`;}
 function planGet(t,id){const r=recFind(t,id);if(!r)return null;const P=r.plan=r.plan||{text:"",updated:"",steps:[]};P.steps=P.steps||[];P.log=P.log||[];
   if((P.text||"").trim()&&!P.log.some(x=>x.mig)){P.log.push({id:"l"+Date.now(),d:P.updated||plnToday(),did:P.text.trim(),rx:"",mig:1});P.text="";setTimeout(save,0);}
   return P;}
-function planHTML(t,id){const P=planGet(t,id);if(!P)return "";const key=t+":"+id;const dd=d=>d?d.split("-").reverse().join("/"):"";const today=plnToday();
+function planHTML(t,id){const P=planGet(t,id);if(!P)return "";const r=recFind(t,id);const PTD=((r&&r.boc&&((typeof BOC!=="undefined"&&BOC.sum&&BOC.sum[r.boc.pid]&&BOC.sum[r.boc.pid].todos)?BOC.sum[r.boc.pid]:r.bocSnap))||{}).todos||[];const key=t+":"+id;const dd=d=>d?d.split("-").reverse().join("/"):"";const today=plnToday();
   const st=[...P.steps].map((x,i)=>({x,i})).sort((a,b)=>(a.x.done-b.x.done)||((a.x.d||"9999").localeCompare(b.x.d||"9999")));
   const open=P.steps.filter(x=>!x.done).length;
   const lg=[...P.log].sort((a,b)=>(b.d||"").localeCompare(a.d||"")||((b.id||"").localeCompare(a.id||"")));
@@ -1909,19 +1945,24 @@ function planHTML(t,id){const P=planGet(t,id);if(!P)return "";const key=t+":"+id
     <label class="small"><b>💊 Τι συνταγογράφησα</b><textarea data-plnrx rows="2" placeholder="π.χ. Vit D3 4.000 IU/ημ · Proxeed Plus 2×1 για 3 μήνες" style="width:100%;min-height:56px"></textarea></label>
     <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><span class="small muted">Ημερομηνία</span><input type="date" data-plnld value="${today}"><button class="btn sm pri" data-plnlog>💾 Αποθήκευση εγγραφής</button></div>
    </div>
-   ${lg.length?`<div class="plnlog" style="margin:6px 0 10px">${lg.map(x=>`<div style="border-top:1px solid var(--line,#e5e5e5);padding:6px 0;display:flex;gap:8px;align-items:flex-start"><span class="chip${x.d===today?" ok":""}" style="white-space:nowrap">${dd(x.d)}</span><div style="flex:1">${x.did?`<div>${nl(x.did)}</div>`:""}${x.rx?`<div style="margin-top:2px">💊 <b>Συνταγή:</b> ${nl(x.rx)}</div>`:""}</div><button class="btn sm ghost" data-plnledit="${esc(x.id)}" aria-label="Επεξεργασία">✎</button><button class="btn sm ghost" data-plnldel="${esc(x.id)}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:`<p class="small muted" style="margin:0 0 10px">Δεν υπάρχουν ακόμα εγγραφές.</p>`}
-   <div class="small" style="font-weight:600;margin-top:4px">Εκκρεμή βήματα</div>
-   ${st.length?`<div class="plnsteps">${st.map(({x,i})=>`<div class="row" style="gap:8px;align-items:center;margin:4px 0;flex-wrap:nowrap"><input type="checkbox" data-plndone="${i}" ${x.done?"checked":""} aria-label="Ολοκληρώθηκε"><span style="flex:1;${x.done?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}</span>${x.d?`<span class="chip${!x.done&&x.d<today?" warn":""}">${dd(x.d)}</span>`:""}<button class="btn sm ghost" data-plndel="${i}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:""}
-   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><input data-plnnew placeholder="Νέο βήμα (π.χ. επανάληψη σπερμοδιαγράμματος)" style="flex:1;min-width:200px"><input data-plnnewd type="date" aria-label="Έως πότε"><button class="btn sm pri" data-plnadd>+ Βήμα</button></div></div>`;}
+   ${lg.length?`<div class="plnlog" style="margin:6px 0 10px">${lg.map(x=>`<div style="border-top:1px solid var(--line,#e5e5e5);padding:6px 0;display:flex;gap:8px;align-items:flex-start"><span class="chip${x.d===today?" ok":""}" style="white-space:nowrap">${dd(x.d)}</span><div style="flex:1">${x.did?`<div>${nl(x.did)}</div>`:""}${x.rx?`<div style="margin-top:2px">💊 <b>Συνταγή:</b> ${nl(x.rx)}</div>`:""}${(()=>{const g=tdSuggest(x);return g&&!P.steps.some(z=>z.src===x.id)?`<button class="btn sm" data-plnsug="${esc(x.id)}" style="margin-top:4px">📌 Κάν’ το εκκρεμότητα: ${esc(g.t)} · ${dd(g.d)}</button>`:""})()}</div><button class="btn sm ghost" data-plnledit="${esc(x.id)}" aria-label="Επεξεργασία">✎</button><button class="btn sm ghost" data-plnldel="${esc(x.id)}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:`<p class="small muted" style="margin:0 0 10px">Δεν υπάρχουν ακόμα εγγραφές.</p>`}
+   <div class="small" style="font-weight:600;margin-top:4px">📌 Εκκρεμότητες (τι πρέπει να γίνει και πότε)</div>
+   ${st.length?`<div class="plnsteps">${st.map(({x,i})=>`<div class="row" style="gap:6px;align-items:center;margin:4px 0;flex-wrap:nowrap"><input type="checkbox" data-plndone="${i}" ${x.done?"checked":""} aria-label="Ολοκληρώθηκε" title="Έγινε"><span style="flex:1;${x.done?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}${(()=>{const q=PTD.find(z=>z.tid===x.id);return q&&q.done&&!x.done?` <span class="chip ok" style="font-size:11px">η ασθενής: ✓ έγινε</span>`:""})()}</span>${x.d?`<span class="chip${!x.done&&x.d<today?" crit":!x.done&&x.d<=isoAdd(today,30)?" warn":""}" title="${tdRel(x.d)}">${dd(x.d)}</span>`:""}${x.d&&!x.done?`<button class="btn sm ghost" data-plncal="${i}" title="${x.gid?"Είναι στο Google Calendar":x.ics?"Ξανά στο ημερολόγιο":"Βάλ’ το στο ημερολόγιο"}">${x.gid||x.ics?"📅✓":"📅"}</button>`:""}${r.boc?`<button class="btn sm ghost" data-plnpt="${i}" title="${x.sent?"Το βλέπει η ασθενής στο Baby O’Clock":"Στείλ’ το στην ασθενή (Baby O’Clock)"}">${x.sent?"📱✓":"📱"}</button>`:""}<button class="btn sm ghost" data-plndel="${i}" aria-label="Διαγραφή">✕</button></div>`).join("")}</div>`:`<p class="small muted" style="margin:2px 0">Καμία εκκρεμότητα.</p>`}
+   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center"><input data-plnnew placeholder="π.χ. Επανάληψη τεστ Παπ λόγω τραχηλίτιδας" style="flex:1;min-width:200px"><input data-plnnewd type="date" aria-label="Πότε"><span class="row" style="gap:4px">${[["3μ",3],["6μ",6],["1 έτος",12]].map(([l,m])=>`<button class="btn sm" data-plnq="${m}">+${l}</button>`).join("")}</span><button class="btn sm pri" data-plnadd>+ Εκκρεμότητα</button></div>
+   <p class="small muted" style="margin:4px 0 0">Με ημερομηνία μπαίνει στο ημερολόγιό σου (📅)${r.boc?" και την βλέπει η ασθενής στο Baby O’Clock (📱)":""}. Όλες οι εκκρεμότητες φαίνονται συγκεντρωτικά στη λίστα ασθενών.</p></div>`;}
 document.addEventListener("click",e=>{const w=e.target.closest&&e.target.closest("[data-pln]");if(!w)return;const [t,id]=w.dataset.pln.split(":");const P=planGet(t,id);if(!P)return;
-  const b=e.target.closest("[data-plnadd],[data-plndel],[data-plndone],[data-plnlog],[data-plnldel],[data-plnledit]");if(!b)return;
+  const b=e.target.closest("[data-plnadd],[data-plndel],[data-plndone],[data-plnlog],[data-plnldel],[data-plnledit],[data-plnq],[data-plncal],[data-plnpt],[data-plnsug]");if(!b)return;
+  if(b.hasAttribute("data-plnq")){w.querySelector("[data-plnnewd]").value=tdAddM(plnToday(),+b.dataset.plnq);return}
+  if(b.hasAttribute("data-plncal")){tdCal(t,id,P.steps[+b.dataset.plncal]).then(()=>planRerender(w));return}
+  if(b.hasAttribute("data-plnpt")){tdSend(t,id,P.steps[+b.dataset.plnpt]).then(()=>planRerender(w));return}
+  if(b.hasAttribute("data-plnsug")){const x=P.log.find(z=>z.id===b.dataset.plnsug);const g=x&&tdSuggest(x);if(!g)return;const st={id:"s"+Date.now(),t:g.t,d:g.d,done:false,src:x.id};P.steps.push(st);save();tdAuto(t,id,st).then(()=>planRerender(w));planRerender(w);return}
   if(b.hasAttribute("data-plnlog")){const did=w.querySelector("[data-plndid]").value.trim(),rx=w.querySelector("[data-plnrx]").value.trim(),d=w.querySelector("[data-plnld]").value||plnToday();if(!did&&!rx){w.querySelector("[data-plndid]").focus();return}
     const eid=w.dataset.plnedit;if(eid){const x=P.log.find(z=>z.id===eid);if(x){x.did=did;x.rx=rx;x.d=d;}}else P.log.push({id:"l"+Date.now(),d,did,rx});P.updated=plnToday();save();planRerender(w);return}
   if(b.hasAttribute("data-plnledit")){const x=P.log.find(z=>z.id===b.dataset.plnledit);if(!x)return;w.dataset.plnedit=x.id;w.querySelector("[data-plndid]").value=x.did||"";w.querySelector("[data-plnrx]").value=x.rx||"";w.querySelector("[data-plnld]").value=x.d||plnToday();w.querySelector("[data-plnlog]").textContent="💾 Ενημέρωση εγγραφής";w.querySelector("[data-plndid]").focus();return}
   if(b.hasAttribute("data-plnldel")){if(!confirm("Διαγραφή αυτής της εγγραφής;"))return;P.log=P.log.filter(z=>z.id!==b.dataset.plnldel);save();planRerender(w);return}
-  if(b.hasAttribute("data-plnadd")){const i=w.querySelector("[data-plnnew]"),d=w.querySelector("[data-plnnewd]");const tx=i.value.trim();if(!tx){i.focus();return}P.steps.push({t:tx,d:d.value||"",done:false});P.updated=plnToday();save();planRerender(w);return}
-  if(b.hasAttribute("data-plndel")){P.steps.splice(+b.dataset.plndel,1);save();planRerender(w);return}
-  if(b.hasAttribute("data-plndone")){const x=P.steps[+b.dataset.plndone];if(x){x.done=b.checked;save();planRerender(w)}return}});
+  if(b.hasAttribute("data-plnadd")){const i=w.querySelector("[data-plnnew]"),d=w.querySelector("[data-plnnewd]");const tx=i.value.trim();if(!tx){i.focus();return}const st={id:"s"+Date.now(),t:tx,d:d.value||"",done:false};P.steps.push(st);P.updated=plnToday();save();planRerender(w);tdAuto(t,id,st).then(()=>planRerender(w));return}
+  if(b.hasAttribute("data-plndel")){const x=P.steps[+b.dataset.plndel];if(!x||!confirm("Διαγραφή της εκκρεμότητας «"+x.t+"»;"))return;P.steps.splice(+b.dataset.plndel,1);save();planRerender(w);tdUnlink(t,id,x);return}
+  if(b.hasAttribute("data-plndone")){const x=P.steps[+b.dataset.plndone];if(x){x.done=b.checked;x.doneD=x.done?plnToday():"";save();planRerender(w);if(x.sent)tdSend(t,id,x,true)}return}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.hasAttribute&&e.target.hasAttribute("data-plnnew")){e.preventDefault();const w=e.target.closest("[data-pln]");w&&w.querySelector("[data-plnadd]").click();}});
 function planRerender(w){const [t,id]=w.dataset.pln.split(":");const y=window.scrollY;w.outerHTML=planHTML(t,id);window.scrollTo(0,y);}
 /* ---- Σπερμοδιάγραμμα με δομημένες τιμές και όρια WHO 2021 (κατώτερα όρια αναφοράς, 5η εκατοστιαία θέση) ---- */
@@ -2277,7 +2318,7 @@ async function gcSync(interactive){GC_LAST=Date.now();
     /* β) νέα ραντεβού που έβαλες στο ημερολόγιο με το όνομα της ασθενούς */
     const linkedIds=new Set(R.map(x=>x.r.nextv&&x.r.nextv.gid).filter(Boolean));
     const names=R.filter(x=>!x.r.closed&&gcNorm(x.name).split(" ").length>=2).map(x=>({...x,k:gcNorm(x.name)}));
-    for(const ev of evs){if(linkedIds.has(ev.id)||ev.status==="cancelled")continue;const tag=ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.ivfrec;
+    for(const ev of evs){if(linkedIds.has(ev.id)||ev.status==="cancelled")continue;if(ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.ivfstep)continue;if(/^📌/.test(ev.summary||""))continue;const tag=ev.extendedProperties&&ev.extendedProperties.private&&ev.extendedProperties.private.ivfrec;
       let hit=null;if(tag){const [t,id]=tag.split(":");hit=names.find(x=>x.t===t&&x.id===id)||null;}
       if(!hit){const s=" "+gcNorm(ev.summary||"")+" ";const M=names.filter(x=>s.includes(" "+x.k+" ")||s.includes(" "+x.k.split(" ").reverse().join(" ")+" "));if(M.length)hit=M.sort((a,b)=>({preg:0,gyn:1,ivf:2})[a.t]-({preg:0,gyn:1,ivf:2})[b.t])[0];}
       if(!hit)continue;const tt=gcEvTime(ev);if(!tt||tt.d<today())continue;const cur=hit.r.nextv;
@@ -2950,7 +2991,7 @@ function pageTracker(){
   return `<h1>Ασθενείς</h1>${trackerBanner()}
   ${localImport.length?`<div class="callout warn"><p>Βρέθηκαν <b>${localImport.length}</b> φάκελοι αποθηκευμένοι μόνο σε αυτή τη συσκευή. <button class="btn sm" id="impLocal">Μεταφορά στον λογαριασμό μου</button></p></div>`:""}
   ${mig?`<div class="pgw">${mig}</div>`:""}
-  ${upcomingHTML()}
+  ${todoAllHTML()}${upcomingHTML()}
   <div class="trk">
    <div>
     <div class="row" style="margin-bottom:10px"><button class="btn pri" id="newPt">+ Νέος ασθενής</button><button class="btn" onclick="bocImportDlg()">📱 Από Baby O’Clock</button><button class="btn" id="cfgBtn">Όρια</button></div>
@@ -3035,7 +3076,7 @@ function ptPane(p){
   const c=p.cycles.find(x=>x.id===CURC)||p.cycles[p.cycles.length-1]; if(c) CURC=c.id;
   const pos=poseidon(p);
   const f=(id,l,val,type="text",extra="")=>`<label class="f" for="f_${id}">${l}<input id="f_${id}" data-f="${id}" type="${type}" value="${esc(val??"")}" ${extra}></label>`;
-  return `${cardBarHTML("ivf",p.id)}${typeof allergyBanner==="function"?allergyBanner("ivf",p.id):""}${p.example?`<div class="callout warn"><p>Αυτό είναι <b>παράδειγμα</b> για επίδειξη.</p></div>`:""}
+  return `${cardBarHTML("ivf",p.id)}${tdBanner("ivf",p.id)}${typeof allergyBanner==="function"?allergyBanner("ivf",p.id):""}${p.example?`<div class="callout warn"><p>Αυτό είναι <b>παράδειγμα</b> για επίδειξη.</p></div>`:""}
   <h2 style="margin-top:0">Φάκελος: ${esc(p.code||"νέα ασθενής")}${p.boc?` <a href="#" class="chip bocchip" data-bocgo style="font-size:13px;vertical-align:middle">📱 Χρησιμοποιεί Baby O’Clock</a>`:""}</h2>
   <div class="card"><h3>Στοιχεία ασθενούς</h3><div class="form">
    ${f("code","Κωδικός ασθενούς",p.code)}${f("age","Ηλικία",p.age,"number",'min="16" max="55"')}${f("bmi","ΔΜΣ (kg/m²)",p.bmi,"number",'step="0.1"')}
@@ -3220,7 +3261,7 @@ function pagePreg(){
   if(MODE==="cloud-wait") return `<h1>Καρτέλες εγκύων</h1><p class="muted">Σύνδεση…</p>`;
   if(MODE==="cloud-locked") return `<h1>Καρτέλες εγκύων</h1><div class="callout warn"><p>Οι καρτέλες είναι κρυπτογραφημένες. Ξεκλείδωσε με τον κωδικό κρυπτογράφησης από τους <a href="#tracker">Ασθενείς</a> και μετά γύρνα εδώ.</p></div>`;
   const r=pgRoute();let html;
-  if(r.startsWith("k-")){const p=pById(r.slice(2));html=p?(cardBarHTML("preg",p.id)+planHTML("preg",p.id)+bocCard("preg",p.id)+vPreg(p)):(pgMigHTML()+vPregList());}
+  if(r.startsWith("k-")){const p=pById(r.slice(2));html=p?(cardBarHTML("preg",p.id)+tdBanner("preg",p.id)+planHTML("preg",p.id)+bocCard("preg",p.id)+vPreg(p)):(pgMigHTML()+vPregList());}
   else html=pgMigHTML()+vPregList();
   const sign=(MODE==="local"&&FB_OK&&!r.startsWith("k-"))?`<div class="pg-mig" style="display:block"><p style="margin:0 0 8px"><b>Συνδέσου</b> για να δεις τις καρτέλες που έχεις αποθηκεύσει στον λογαριασμό σου, από κάθε συσκευή.</p><div style="max-width:340px">${gisHTML("gisPreg")}${emailHTML("p")}</div><span class="small" id="acctMsg3" style="color:var(--crit)"></span></div>`:"";
   return `<div class="pgw">${sign}${html}</div>`;
@@ -3739,7 +3780,7 @@ function pageGyn(id){
   const F=(k,l,v,t="text",w="")=>`<label class="f${w}">${l}<input data-gf="${k}" type="${t}" value="${esc(v??"")}"></label>`;
   const T=(k,l,v)=>`<label class="f wide">${l}<textarea data-gf="${k}" rows="2" style="font-family:inherit;font-size:14.5px;min-height:56px">${esc(v??"")}</textarea></label>`;
   const nEx=(p.exams||[]).length+((p.partner||{}).exams||[]).length+((p.partner||{}).semen||[]).length;const vs=[...(p.visits||[])].sort((a,b)=>(b.d||"").localeCompare(a.d||""));
-  return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${planHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
+  return `<div class="gyw"><p class="small"><a href="#tracker">‹ Ασθενείς</a></p>${cardBarHTML("gyn",p.id)}${tdBanner("gyn",p.id)}${planHTML("gyn",p.id)}${nextHTML("gyn",p.id)}
   <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${esc(i.name||"Νέα ασθενής")}</h1><span class="chip">Γυναικολογικό</span>${p.boc?`<a href="#" class="chip bocchip" data-bocgo title="Η ασθενής χρησιμοποιεί την εφαρμογή Baby O’Clock">📱 Χρησιμοποιεί Baby O’Clock</a>`:""}${age!==null?`<span class="chip acc">${age} ετών</span>`:""}</div>${typeof allergyBanner==="function"?allergyBanner("gyn",p.id):""}
   <p class="muted small">Δημιουργήθηκε ${gyFmtD(p.created)} · ${vs.length} επισκέψεις</p>
   <div class="row" style="margin:10px 0 16px"><button class="btn pri" id="gyAddV">+ Νέα επίσκεψη</button><button class="btn" id="gyPrint">Εκτύπωση</button></div>
