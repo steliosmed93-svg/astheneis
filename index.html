@@ -3552,7 +3552,7 @@ function gyFirstVisit(d){return {id:uid(),d:d||today(),reason:"Πρώτη επί
 /* ---------- Σύνδεση με Baby O’Clock (εφαρμογή ασθενούς) ---------- */
 const BOC_CFG={apiKey:"AIzaSyCmuQqxHv1E08iB4q-8VEbJUrOTRgmvZyk",authDomain:"mazi-ivf.firebaseapp.com",projectId:"mazi-ivf",storageBucket:"mazi-ivf.firebasestorage.app",messagingSenderId:"75016649970",appId:"1:75016649970:web:28b404e472eb6f0190a46b"};
 let BOC={app:null,auth:null,db:null,user:null,ready:false,sum:{},sent:{},err:''};
-function bocInit(){if(BOC.app||typeof firebase==="undefined")return;try{BOC.app=firebase.initializeApp(BOC_CFG,"boc");BOC.auth=BOC.app.auth();BOC.db=BOC.app.firestore();BOC.auth.onAuthStateChanged(u=>{BOC.user=u;BOC.ready=true;bocMount();if(BOC.onReady&&$("#biBody"))BOC.onReady();});}catch(e){console.warn("BOC",e);}}
+function bocInit(){if(BOC.app||typeof firebase==="undefined")return;try{BOC.app=firebase.initializeApp(BOC_CFG,"boc");BOC.auth=BOC.app.auth();BOC.db=BOC.app.firestore();BOC.auth.onAuthStateChanged(u=>{BOC.user=u;BOC.ready=true;bocMount();if(u)bocAutoAccept();if(BOC.onReady&&$("#biBody"))BOC.onReady();});}catch(e){console.warn("BOC",e);}}
 const BOC_MAP={"antagonist":"antagonist","long-agonist":"long","ultra-long":"long","flare":"long","mild":"mild","fet-hrt":"fet_hrt","fet-donor":"fet_hrt","fet-nc":"fet_nat","fet-letrozole":"fet_nat"};
 function bocCur(){const el=$("#bocCard");if(!el)return null;const [t,id]=el.dataset.bock.split(":");const r=recFind(t,id);return r?{t,id,r}:null;}
 const bocP=()=>{const c=bocCur();return c&&c.r;};
@@ -3633,6 +3633,19 @@ function bocNewFolder(pid,name,ty){const f=bocFind(pid);if(f){closeDlg();openRec
   const boc={pid,name:name||"",since:Date.now()};
   if(ty==="gyn"){const n=gyNew(name||"Baby O’Clock");n.boc=boc;save();closeDlg();openRec("gyn",n.id);return}
   const c=newCycle(1);const p={id:uid(),code:name||"Baby O’Clock",age:"",bmi:"",amh:"",afc:"",prevOoc:"",dx:"",notes:"",cycles:[c],boc};DB.patients.unshift(p);CURC=c.id;save();closeDlg();openRec("ivf",p.id);}
+/* ---- Αυτόματη σύνδεση: ασθενείς που πάτησαν «Σύνδεση με τον γιατρό μου» στο Baby O’Clock ---- */
+let BOC_AUTO_T=0;
+async function bocAutoAccept(){if(!BOC.user||!BOC.db)return;clearTimeout(BOC_AUTO_T);BOC_AUTO_T=setTimeout(bocAutoAccept,120000);const me=BOC.user;let made=[];
+  try{const q=await BOC.db.collection("links").where("forDoctor","==",me.uid).get();
+    for(const d of q.docs){const L=d.data();if(!L.patientUid||L.exp<Date.now())continue;
+      try{const ex=await BOC.db.collection("care").doc(L.patientUid).collection("doctors").doc(me.uid).get();
+        if(!ex.exists){await BOC.db.collection("care").doc(L.patientUid).collection("doctors").doc(me.uid).set({code:d.id,name:me.displayName||"",email:me.email||"",created:Date.now(),via:"auto"});}
+        const pd=BOC.db.collection("doctors").doc(me.uid).collection("patients").doc(L.patientUid);const pe=await pd.get();
+        if(!pe.exists)await pd.set({name:L.name||"Ασθενής",email:L.email||"",since:Date.now(),auto:true});}catch(e){console.warn("auto",e);}}
+    if(MODE==="cloud"||MODE==="local"){const P=await BOC.db.collection("doctors").doc(me.uid).collection("patients").where("auto","==",true).get();
+      P.docs.forEach(x=>{const v=x.data();if(bocFind(x.id)||v.folder)return;const n=gyNew(v.name||"Baby O’Clock");n.boc={pid:x.id,name:v.name||"",since:Date.now()};if(v.email)n.info.notes=(n.info.notes?n.info.notes+"\n":"")+"Email: "+v.email;made.push(v.name||"Ασθενής");x.ref.set({folder:n.id},{merge:true}).catch(()=>{});});
+      if(made.length){save();toast("📱 Νέες ασθενείς από Baby O’Clock: "+made.join(", ")+" (δημιουργήθηκε γυναικολογικός φάκελος)");try{route()}catch(e){}}}
+  }catch(e){console.warn("bocAutoAccept",e);}}
 function bocImportDlg(pc){bocInit();const code=typeof pc==="string"?pc:"";
   const body=()=>{if(!BOC.app)return `<p>Χρειάζεται σύνδεση στο ίντερνετ.</p>`;if(!BOC.ready)return `<p class="small muted">Φόρτωση…</p>`;
     if(!BOC.user)return `<p class="small">Συνδέσου μία φορά στο Baby O’Clock ως γιατρός (καλύτερα με τον ίδιο λογαριασμό Google).</p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn pri sm" id="biG">Σύνδεση με Google</button></div><div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px"><input id="bocEm" type="email" placeholder="email"><input id="bocPw" type="password" placeholder="κωδικός"><button class="btn sm" id="biE">Σύνδεση</button><button class="btn sm" id="biR">Νέος λογαριασμός</button></div>`;
@@ -4473,6 +4486,7 @@ let NAVSTACK=0;window.addEventListener("hashchange",()=>{NAVSTACK++;});
 function goBack(){if(NAVSTACK>0&&history.length>1){NAVSTACK-=2;history.back();}else location.hash="home";}
 $("#backBtn").onclick=goBack;$("#backDesk").onclick=goBack;
 window.addEventListener("hashchange",route);
+setTimeout(()=>{try{bocInit();if(BOC.user)bocAutoAccept();}catch(e){}},2500);
 route();
 /* έλεγχος νέας έκδοσης */
 const BUILD="1796129678";
