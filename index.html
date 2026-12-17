@@ -539,7 +539,7 @@ document.addEventListener("DOMContentLoaded",()=>document.querySelectorAll(".the
   <div id="navlinks"></div>
   <div id="acct"></div>
 </nav>
-<main><div class="backrow"><button class="btn sm backbtn" id="backDesk" aria-label="Πίσω">‹ Πίσω</button></div><div id="view" tabindex="-1"></div><p style="text-align:center;color:#888;font-size:.75rem;margin:28px 0 12px">© 2026 Στυλιανός Σέργιος Χατζηιωάννου. All rights reserved.</p></main>
+<main><div class="backrow"><button class="btn sm backbtn" id="backDesk" aria-label="Πίσω">‹ Πίσω</button></div><div id="view" tabindex="-1"></div></main>
 </div>
 <div class="scrim" id="scrim"></div>
 <div class="dialog-bg" id="dlg"><div class="dialog" role="dialog" aria-modal="true" id="dlgBox"></div></div>
@@ -3298,21 +3298,49 @@ const PSCH=[
  ["cmv","CMV: επανάληψη ανά 4 εβδομάδες αν IgG/IgM αρνητικά","Έως τις 14–16 εβδομάδες",8,16,"87"],
  ["anat","Ανατομικό υπερηχογράφημα 20+0–23+6","Και μήκος τραχήλου· αυξημένος κίνδυνος αν < 25 mm",20,23.86,"87"],
  ["ogtt","Καμπύλη γλυκόζης 75 g","ΣΔΚ αν νηστείας ≥ 92, 1 ώρα ≥ 180 ή 2 ώρες ≥ 153 mg/dl",24,28,"36"],
- ["tdap","Εμβόλιο Tdap","Μία δόση σε κάθε κύηση",27,36,"75"],
  ["antid","Anti-D στις 28 εβδομάδες (αν Rh αρνητική)","",28,29,"87"],
  ["us32","Υπερηχογράφημα 32 εβδομάδων","Ανάπτυξη, πλακούντας, αμνιακό υγρό",31,33,"72"],
- ["rsv","Εμβόλιο RSV","Κυρίως Σεπτέμβριο–Μάρτιο",32,36,"75"],
  ["us36","Υπερηχογράφημα 36 εβδομάδων","Ανάπτυξη και προβολή",35,37,"72"],
  ["gbs","Καλλιέργεια GBS","Πρακτική της κλινικής (στο υπόδειγμά σας)",35,37,""],
  ["post40","Από 40+0: αμνιακό υγρό και NST ή ΒΦΠ 2 φορές την εβδομάδα","",40,41,"87"],
- ["iol","Συζήτηση πρόκλησης τοκετού από 41+0","",41,42,"54"],
- ["flu","Εμβόλιο γρίπης (σε οποιοδήποτε τρίμηνο)","Εποχικά",0,40,"75"]
+ ["iol","Συζήτηση πρόκλησης τοκετού από 41+0","",41,42,"54"]
 ];
 function pStatus(p,it,ga){
   if(p.done[it[0]])return "done";
   if(ga==null)return "wait";
   const w=ga/7;if(w<it[3])return "wait";if(w<=it[4]+0.15)return "now";return "late";
 }
+/* Εμβόλια κύησης: ΕΠΕ Ενηλίκων 2026-2027 (Δ1α/Γ.Π.οικ.51311) */
+const vDM=d=>d?d.toLocaleDateString("el-GR",{day:"2-digit",month:"2-digit",year:"numeric"}):"–";
+const rsvSeason=d=>{if(!d)return false;const m=d.getMonth();return m>=10||m<=2};
+const fluSeason=d=>{const m=d.getMonth(),dd=d.getDate();return (m===9&&dd>=15)||m>=10||m<=2};
+function nextFluStart(t){const y=t.getMonth()>=9?t.getFullYear()+1:t.getFullYear();const d=new Date(y,9,15,12);return d<=t?new Date(t.getFullYear()+1,9,15,12):d}
+function pVacc(p){
+  const d=pDating(p);if(!d)return [];
+  const t=new Date();t.setHours(12,0,0,0);const ga=gaAt(p,t),L=d.lmp,dn=p.done||{};
+  const at=n=>addDays(L,n),out=[];
+  const win=(key,name,a,b,why,lateTxt)=>{const s=at(a),e=at(b);let st,msg;
+    if(dn[key]){st="done";msg="Έγινε"}
+    else if(ga<a){st="wait";const w=Math.ceil((a-ga)/7);msg=`Σε ${w} ${w===1?"εβδομάδα":"εβδομάδες"}: ${vDM(s)} έως ${vDM(e)}`}
+    else if(ga<=b){st="now";msg=`Τώρα, έως ${vDM(e)} (${gaTxt(b)} εβδ.)`}
+    else {st="late";msg=lateTxt}
+    out.push({key,name,st,msg,why,win:`${gaTxt(a)}–${gaTxt(b)} εβδ.`})};
+  win("tdap","Tdap (κοκκύτης)",27*7,36*7+6,"Μία δόση σε κάθε κύηση, ανεξάρτητα από προηγούμενο εμβολιασμό.","Πέρασε το προτιμώμενο διάστημα: γίνεται όσο νωρίτερα, ή στη λοχεία αν δεν γίνει.");
+  if(rsvSeason(d.edd)){
+    win("rsv","RSV (Abrysvo)",32*7,36*7+6,`Ο τοκετός αναμένεται ${vDM(d.edd)}, μέσα στην περίοδο RSV (1/11 έως 31/3). Αν ο τοκετός γίνει < 14 ημέρες μετά το εμβόλιο, το νεογνό παίρνει και nirsevimab.`,"Πέρασε το διάστημα 32–36+6: δεν γίνεται πλέον. Το νεογνό παίρνει nirsevimab πριν την έξοδο από το μαιευτήριο.");
+  }else out.push({key:"rsv",name:"RSV (Abrysvo)",st:"na",msg:"Ο τοκετός είναι εκτός περιόδου RSV",why:`Τοκετός ${vDM(d.edd)}: το εμβόλιο γίνεται μόνο όταν ο τοκετός αναμένεται 1/11 έως 31/3. Nirsevimab στο μωρό τον Νοέμβριο μόνο αν είναι πρόωρο < 35 εβδ. ή υψηλού κινδύνου.`,win:"32–36+6 εβδ."});
+  {let st,msg;if(dn.flu){st="done";msg="Έγινε"}else if(fluSeason(t)){st="now";msg="Τώρα (ιδανικά έως τέλος Νοεμβρίου, αλλιώς όσο κυκλοφορεί η γρίπη)"}
+   else{const f=nextFluStart(t);st="wait";msg=f<=d.edd?`Από ${vDM(f)} (${gaTxt(gaAt(p,f))} εβδ.)`:`Από ${vDM(f)}, μετά τον τοκετό (λοχεία ή θηλασμός)`}
+   out.push({key:"flu",name:"Γρίπη",st,msg,why:"Σε κάθε εβδομάδα κύησης, σε λεχωίδες και θηλάζουσες.",win:"Οποιοδήποτε τρίμηνο"})}
+  out.push({key:"covid",name:"COVID-19",st:dn.covid?"done":"opt",msg:dn.covid?"Έγινε":"Μόνο με υποκείμενο νόσημα",why:"Σε έγκυες με νοσήματα που αυξάνουν τον κίνδυνο βαριάς νόσου.",win:"Οποιοδήποτε τρίμηνο"});
+  const rub=String(((p.labs||{}).rub||{}).v||"").trim();
+  const neg=/αρν|neg|μη\s*άνοσ|<\s*10|^-$|^−$/i.test(rub),pos=/θετ|pos|άνοσ|immune|^\+$|>\s*10/i.test(rub)&&!neg;
+  out.push({key:"mmrpp",name:"MMR μετά τον τοκετό",st:dn.mmrpp?"done":neg?"post":pos?"na":"chk",msg:dn.mmrpp?"Έγινε":neg?"Πριν την έξοδο από το μαιευτήριο":pos?"Δεν χρειάζεται: άνοση στην ερυθρά":"Συμπληρώστε Ερυθρά IgG στις Εξετάσεις",why:"Ζων εμβόλιο: αντενδείκνυται στην κύηση. Σε μη άνοσες γίνεται αμέσως μετά τον τοκετό.",win:"Λοχεία"});
+  return out;
+}
+const VST={done:"Έγινε",now:"Τώρα",late:"Εκπρόθεσμο",wait:"Αργότερα",na:"Δεν ενδείκνυται",opt:"Επιλεκτικά",post:"Λοχεία",chk:"Έλεγχος"};
+function vaccBox(p){const V=pVacc(p);if(!V.length)return "";
+  return `<h2 class="pg-sec">💉 Εμβόλια κύησης <small>κατά το ΕΠΕ Ενηλίκων 2026-2027</small></h2><div class="pg-sched pg-vacc">${V.map(v=>`<label class="pg-it ${v.st==="post"||v.st==="chk"?"now":v.st==="na"||v.st==="opt"?"wait":v.st}"><input type="checkbox" data-pdone="${v.key}"${(p.done||{})[v.key]?" checked":""}${v.st==="na"?" disabled":""}><span class="pg-ck">${pgSvg("check",14)}</span><span class="pg-it-t"><b>${esc(v.name)}</b><small><b style="font-size:13px">${esc(v.msg)}</b></small><small>${esc(v.why)}</small><small class="pg-win">${esc(v.win)}</small></span><span class="pg-st">${VST[v.st]}</span></label>`).join("")}</div><p class="pg-hint">${pgSvg("info",14)}<span>Δεν γίνονται στην κύηση: MMR, ανεμευλογιά, HPV. Ηπατίτιδα Α/Β και μηνιγγιτιδόκοκκος μόνο σε αυξημένο κίνδυνο.</span></p>`}
 const LABS=[
  ["Αρχικές εξετάσεις",[["blood","Ομάδα αίματος"],["rh","Rh"],["coombs","Έμμεσος Coombs"],["hb","Hb (g/dl)"],["hct","Ht / αιματοκρίτης (%)"],["hbel","Ηλεκτροφόρηση Hb (HbA / HbA2 / HbF)"],["sickle","Τεστ δρεπάνωσης"],["ferr","Φερριτίνη"],["b12","B12"],["vitd","25-OH βιταμίνη D"],["hba1c","HbA1c"],["glu","Γλυκόζη (τυχαίο δείγμα, mg/dl)"],["urea","Ουρία (mg/dl)"],["uric","Ουρικό οξύ (mg/dl)"],["creat","Κρεατινίνη (mg/dl)"],["cf","ΔF508 (κυστική ίνωση)"],["tsh","TSH"],["ft4","FT4"],["ft3","FT3"],["urine","Γενική ούρων"],["ucult","Καλλιέργεια ούρων"],["pap","Τελευταίο τεστ Παπανικολάου"]]],
  ["Ορολογικός έλεγχος",[["hbsag","HBsAg"],["hcv","HCV"],["hiv","HIV"],["syph","Σύφιλη"],["rub","Ερυθρά IgG"],["cmvg","CMV IgG"],["cmvm","CMV IgM"],["toxog","Τοξόπλασμα IgG"],["toxom","Τοξόπλασμα IgM"]]],
@@ -3367,6 +3395,7 @@ function vPreg(p){
     if(p.closed){body=`<div class="pg-closed">${pgSvg("check",18)}<span><b>Ολοκληρώθηκε: ${esc(p.closed.r)}</b> · ${fmtD2(D0(p.closed.d))}${p.closed.n?"<br>"+esc(p.closed.n):""}</span><button class="btn" data-preopen>Επαναφορά στις ενεργές</button></div>`}else
     body=`${nx?`<div class="pg-next ${nx.s}"><small>${nx.s==="late"?"Εκπρόθεσμο":"Επόμενο βήμα"}</small><b>${esc(nx.it[1])}</b>${nx.it[2]?`<span>${pgFmt(nx.it[2])}</span>`:""}<div class="acts"><button class="btn pri big" data-pdoneb="${nx.it[0]}">${pgSvg("check",16)} Έγινε</button>${nx.it[5]?`<button class="btn big" data-go="g-${pgSlug(nx.it[5])}">Οδηγία Νο ${nx.it[5]}</button>`:""}</div></div>`:`<div class="pg-next ok"><small>Όλα εντάξει</small><b>Δεν εκκρεμεί κάτι αυτή τη στιγμή</b></div>`}
     ${fl.length?`<div class="pg-flags">${fl.map(([t,x,g])=>`<${g?`button data-go="${g}"`:"div"} class="pg-flag ${t}">${pgSvg("alert",16)}<span>${esc(x)}</span>${g?pgSvg("chev",14):""}</${g?"button":"div"}>`).join("")}</div>`:""}
+    ${vaccBox(p)}
     ${act.length>1?`<h2 class="pg-sec">Εκκρεμούν τώρα</h2><div class="pg-sched">${act.slice(1).map(itm).join("")}</div>`:""}
     <details class="pg-more"><summary>Όλο το χρονοδιάγραμμα (οδηγίες ΕΜΓΕ)</summary>
     <div class="pg-sched" id="psched">${items.sort((a,b)=>order[a.s]-order[b.s]||a.it[3]-b.it[3]).map(({it,s})=>`<label class="pg-it ${s}"><input type="checkbox" data-pdone="${it[0]}"${p.done[it[0]]?" checked":""}><span class="pg-ck">${pgSvg("check",14)}</span><span class="pg-it-t"><b>${esc(it[1])}</b>${it[2]?`<small>${pgFmt(it[2])}</small>`:""}<small class="pg-win">${it[3]}–${(x=>x%7?Math.floor(x/7)+"+"+x%7:x/7)(Math.round(it[4]*7))} εβδ. ${it[5]?`· <a data-go="g-${pgSlug(it[5])}">Νο ${it[5]}</a>`:""}</small></span><span class="pg-st">${{done:"Έγινε",now:"Τώρα",late:"Εκπρόθεσμο",wait:"Αργότερα"}[s]}</span></label>`).join("")}</div>
@@ -3416,6 +3445,7 @@ function vSum(p){
   const labsAll=labs+(lx.length?`<h4>Άλλες εξετάσεις</h4><table class="sm-t">${lx.map(x=>`<tr><th>${esc(x.n||"")}</th><td>${esc(x.v||"")}</td><td class="sm-d">${dd(x.d)}</td></tr>`).join("")}</table>`:"");
   const us=USS.map(([h,rows])=>{const r=rows.filter(([k])=>pv(p,"us."+k)).map(([k,l,tp])=>row(l,tp==="date"?dd(pv(p,"us."+k)):pv(p,"us."+k))).join("");return r?`<h4>${esc(h)}</h4><table class="sm-t">${r}</table>`:""}).join("");
   const done=PSCH.filter(it=>p.done[it[0]]).map(it=>esc(it[1])),pend=PSCH.filter(it=>!p.done[it[0]]&&pStatus(p,it,ga)!=="wait").map(it=>esc(it[1]));
+  pVacc(p).forEach(v=>{if(v.st==="done")done.push("Εμβόλιο "+esc(v.name));else if(v.st==="now"||v.st==="late")pend.push("Εμβόλιο "+esc(v.name)+": "+esc(v.msg))});
   const vis=V.length?`<table class="sm-v"><thead><tr><th>Ημερ.</th><th>Εβδ.</th><th>ΑΠ</th><th>Βάρος</th><th>Ούρα</th><th>ΚΕΠ</th><th>Ht/Hb/PLT/WBC</th><th>U/S</th><th>Σημειώσεις</th></tr></thead><tbody>${V.map(v=>{const g=gaAt(p,D0(v.d));return `<tr><td>${dd(v.d)}</td><td>${g!=null&&g>=0?gaTxt(g):""}</td><td>${esc(v.bp||"")}</td><td>${esc(v.wt||"")}</td><td>${esc(v.ur||"")}</td><td>${esc(v.fh||"")}</td><td>${esc(v.lab||"")}</td><td>${esc(v.us||"")}</td><td>${esc(v.n||"")}</td></tr>`}).join("")}</tbody></table>`:`<p class="pg-note">Δεν υπάρχουν επισκέψεις.</p>`;
   return `<div class="sm-bar"><span>Συγκεντρωτική καρτέλα για τον φάκελο της ασθενούς, πριν τον τοκετό.</span><button class="btn pri big" data-pprint>${pgSvg("print",18)} Εκτύπωση σύνοψης</button></div>
   <div class="pg-sum">
